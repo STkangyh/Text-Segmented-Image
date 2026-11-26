@@ -65,3 +65,17 @@ def test_b_requires_complete_rewrites(common, tmp_path):
     run_module("rewrite.run", "--limit", "2", *common[2:], "--set", "rewrite.backend=mock")
     with pytest.raises(AssertionError, match="rewrites.json에 없는 이미지"):
         run_module("sam3_seg.run", "--method", "B", *common, "--set", "sam3.backend=mock")
+
+
+def test_rewrite_refuses_mixed_quantization(common, tmp_path):
+    """4-bit로 만든 rewrites.json에 bf16 설정으로 이어 붙이려 하면 모델을 올리기 전에 멈춘다."""
+    run_module("rewrite.run", *common, "--set", "rewrite.backend=mock")
+    p = tmp_path / "val" / "rewrites.json"
+    data = json.loads(p.read_text())
+    data["meta"].update(backend="qwen", model_id="Qwen/Qwen2.5-VL-7B-Instruct", quantization="4bit")
+    p.write_text(json.dumps(data))
+    with pytest.raises(AssertionError, match="quantization"):
+        run_module("rewrite.run", *common, "--set", "rewrite.quantization=null")
+    # 같은 설정이면 모두 끝난 상태라 모델을 불러오지 않고 통과
+    out = run_module("rewrite.run", *common, "--set", "rewrite.quantization=4bit")
+    assert "todo=0" in out.stdout

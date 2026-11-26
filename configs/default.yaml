@@ -19,7 +19,8 @@ rewrite:                # (B)(C) 공통 입력을 만드는 단계. 출력은 re
   prompt_version: v1    # rewrite/prompts.py 의 PROMPTS 키
   max_new_tokens: 24
   max_pixels: 1003520   # 1280*28*28. 이미지 token 수 상한 (메모리 절약)
-  dtype: bfloat16
+  dtype: bfloat16       # T4 등 bf16 미지원 GPU는 float16
+  quantization: null    # null | 4bit (Colab T4 16GB 용. 결과가 조금 달라질 수 있어 meta에 기록됨)
 
 sam3:                   # (A)(B)
   backend: official     # official(facebookresearch/sam3) | hf(transformers Sam3Model) | mock

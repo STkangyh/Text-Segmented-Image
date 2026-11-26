@@ -20,7 +20,7 @@ class MockRewriter:
 
 class QwenRewriter:
     def __init__(self, model_id: str, dtype: str = "bfloat16", max_new_tokens: int = 24,
-                 max_pixels: int | None = None):
+                 max_pixels: int | None = None, quantization: str | None = None):
         import torch
         from transformers import AutoProcessor
 
@@ -33,8 +33,14 @@ class QwenRewriter:
         self.max_new_tokens = max_new_tokens
         proc_kwargs = {"max_pixels": max_pixels} if max_pixels else {}
         self.processor = AutoProcessor.from_pretrained(model_id, **proc_kwargs)
-        self.model = ModelCls.from_pretrained(
-            model_id, dtype=getattr(torch, dtype), device_map="auto").eval()
+        load_kwargs = {"dtype": getattr(torch, dtype), "device_map": "auto"}
+        if quantization == "4bit":  # Colab T4(16GB)처럼 7B bf16이 안 들어갈 때. bitsandbytes 필요
+            from transformers import BitsAndBytesConfig
+            load_kwargs["quantization_config"] = BitsAndBytesConfig(
+                load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_compute_dtype=getattr(torch, dtype))
+        elif quantization:
+            raise ValueError(f"rewrite.quantization 은 null 또는 '4bit' 입니다: {quantization!r}")
+        self.model = ModelCls.from_pretrained(model_id, **load_kwargs).eval()
         self.torch = torch
 
     def __call__(self, image: Image.Image, query: str, prompt_version: str) -> str:
@@ -56,5 +62,6 @@ def build_rewriter(rcfg: dict):
         return MockRewriter()
     if backend == "qwen":
         return QwenRewriter(rcfg["model_id"], rcfg.get("dtype", "bfloat16"),
-                            rcfg.get("max_new_tokens", 24), rcfg.get("max_pixels"))
+                            rcfg.get("max_new_tokens", 24), rcfg.get("max_pixels"),
+                            rcfg.get("quantization"))
     raise ValueError(f"unknown rewrite.backend: {backend}")

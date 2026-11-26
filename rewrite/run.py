@@ -37,13 +37,14 @@ def main():
         "split": cfg["data"]["split"],
         "query_index": cfg["data"]["query_index"],
         "max_new_tokens": rcfg.get("max_new_tokens"),
+        "quantization": rcfg.get("quantization") if rcfg["backend"] != "mock" else None,
         "versions": package_versions(["torch", "transformers"]),
     }
     data = {"meta": meta, "items": {}}
     if out_path.exists() and not args.overwrite:
         data = read_json(out_path)
         old = data.get("meta", {})
-        for k in ("backend", "model_id", "prompt_version", "query_index"):
+        for k in ("backend", "model_id", "prompt_version", "query_index", "quantization"):
             if old.get(k) != meta[k]:
                 raise RuntimeError(
                     f"{out_path} 는 {k}={old.get(k)!r} 로 만들어졌는데 지금 설정은 {meta[k]!r} 입니다. "

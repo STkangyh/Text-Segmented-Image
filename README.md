@@ -29,6 +29,7 @@ diffusion/                [팀원2] DAAM / 직접 hook cross-attention → masks
 eval/                     [팀원3] labels.csv, gIoU·cIoU, 유형별 집계, bootstrap CI, 그래프
 requirements.txt          공통 + eval (CPU)
 requirements/             역할별 GPU 환경 (버전 고정)
+notebooks/                Colab notebook (팀원1)
 scripts/                  실제 모델로 5장 돌려보는 smoke test
 tests/                    pytest (가짜 mask로 metric 검증, mock backend로 전체 파이프라인 검증)
 ```
@@ -66,11 +67,14 @@ pip install -r requirements.txt
 python -m pytest            # GPU 없이 1분 안에 끝남 (가짜 mask + mock backend)
 ```
 
-**데이터**: [LISA GitHub](https://github.com/dvlab-research/LISA) README의 ReasonSeg 링크에서 받아
-`datasets/ReasonSeg/{train,val,test}/` 에 압축을 푼다 (각 폴더에 `*.jpg` + 같은 이름의 `*.json`).
+**데이터**: [LISA GitHub](https://github.com/dvlab-research/LISA) README가 가리키는
+[ReasonSeg Google Drive 폴더](https://drive.google.com/drive/folders/125mewyg5Ao6tZ3ZdJ-1-E3n04LGVELqy)에서
+`val.zip`(264MB, 200장)과 `test.zip`(1.12GB, 779장)을 받는다. 팀 Drive에 한 번만 올려 두고 같이 쓴다.
+zip 안의 폴더 구조와 관계없이 아래 명령이 `datasets/ReasonSeg/{val,test}/`(`*.jpg` + 같은 이름의 `*.json`)로 풀어 준다.
 경로가 다르면 `--set paths.data_root=/path/to/ReasonSeg`.
 
 ```bash
+python -m data.prepare_reasonseg --zips ~/Downloads/val.zip ~/Downloads/test.zip --out datasets/ReasonSeg
 python -m data.check_data --split val      # 이미지 수, query 예시, mask 면적 통계
 ```
 
@@ -87,6 +91,13 @@ python -m data.make_toy_dataset --out datasets/toy --n 6
 
 환경: `requirements/member1-rewrite-sam3.txt` 상단 주석대로 (Python 3.12, torch 2.10 cu128, SAM 3 공식 repo, HF 로그인).
 `facebook/sam3`는 gated model이므로 **HF에서 접근 승인을 먼저** 받는다.
+
+**Colab에서 할 때**: [notebooks/member1_colab.ipynb](notebooks/member1_colab.ipynb)를 위에서부터 실행한다.
+Drive 연결, 설치, 데이터 준비, 5장 smoke test(그림으로 확인), `rewrites.json`, A·B mask, 넘기기 전 확인까지 들어 있다.
+코드는 GitHub에 push하지 않았다면 `git archive -o text-segmented-image.zip HEAD`로 만든 zip을 팀 Drive에 올려서 쓴다.
+GPU는 L4/A100을 권장한다. T4(16GB)에서는 Qwen2.5-VL-7B가 bf16으로 올라가지 않아서 notebook이 자동으로
+`rewrite.quantization=4bit`, `rewrite.dtype=float16`으로 바꾼다. 이 설정은 `rewrites.json` meta에 기록되고,
+설정이 섞이면 이어서 실행할 때 멈춘다. val과 test는 같은 설정으로 만든다.
 
 ```bash
 # 0) 5장 smoke test (실제 모델) — 처음 한 번
@@ -204,7 +215,8 @@ smoke 결과는 `outputs_smoke/`에 따로 쌓이므로 본 실험 결과와 섞
 
 **현재 검증 상태 (repo 생성 시점)**
 
-- 확인됨 (CPU, Python 3.13, torch 2.11, diffusers 0.32.2): `pytest` 31개 전부 통과(hook 검증 포함), `smoke_member3.sh` 전 과정 통과.
+- 확인됨 (CPU, Python 3.13, torch 2.11, diffusers 0.32.2): `pytest` 34개 전부 통과(hook 검증 포함), `smoke_member3.sh` 전 과정 통과.
+  팀원1 Colab notebook은 셀 문법 검사, 그리고 toy zip + mock backend로 같은 명령 순서를 실행해 확인했다 (Colab·GPU에서는 아직 미실행).
   hook processor의 UNet 출력이 diffusers 기본 `AttnProcessor` 출력과 같고(atol 1e-4), 저장된 attention map의 확률 합이 1임을 확인했다.
 - 아직 확인 안 됨: 실제 모델을 쓰는 경로(Qwen2.5-VL, SAM 3 official/hf, DAAM, hook + SD 1.5). GPU와 모델 다운로드가 필요하다.
   각 팀원이 첫날 `smoke_member1.sh`, `smoke_member2.sh`를 돌려서 확인한다.
