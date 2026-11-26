@@ -1,0 +1,9 @@
+# 데이터셋과 실행 결과는 git에 올리지 않는다 (Drive 등으로 공유)
+datasets/
+outputs/
+*.pyc
+__pycache__/
+.pytest_cache/
+.ipynb_checkpoints/
+.DS_Store
+outputs_smoke/

@@ -1,0 +1,8 @@
+# 팀원2: diffusion/ backend=hook  — DAAM 없이 직접 cross-attention hook. Colab(Python 3.12) 기본 torch 그대로 사용 가능.
+#   pip install -r requirements/member2-diffusion-hook.txt
+-r ../requirements.txt
+diffusers==0.32.2
+transformers==4.48.3
+accelerate==1.3.0
+huggingface_hub==0.28.1
+safetensors

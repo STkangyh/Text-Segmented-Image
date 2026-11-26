@@ -1,0 +1,13 @@
+# 팀원1: rewrite/ (Qwen2.5-VL-7B) + sam3_seg/ (SAM 3)  — Python 3.12, CUDA 12.6+, VRAM 24GB 이상 권장
+# SAM 3 공식 요구사항: Python>=3.12, torch>=2.7. 설치 순서:
+#   conda create -n rs-m1 python=3.12 -y && conda activate rs-m1
+#   pip install torch==2.10.0 torchvision --index-url https://download.pytorch.org/whl/cu128
+#   pip install -r requirements/member1-rewrite-sam3.txt
+#   git clone https://github.com/facebookresearch/sam3.git ../sam3 && pip install -e ../sam3   # backend=official
+#   hf auth login     # facebook/sam3 는 gated → HF에서 접근 승인 먼저 받기
+# 설치 후 `cd ../sam3 && git rev-parse HEAD` 결과를 README의 "환경 기록" 표에 적어 둘 것.
+-r ../requirements.txt
+transformers==5.9.0      # Qwen2.5-VL + Sam3Model 둘 다 포함 (backend=hf 도 이 버전으로 가능)
+accelerate>=1.0
+huggingface_hub>=1.0
+safetensors

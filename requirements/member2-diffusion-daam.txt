@@ -1,0 +1,14 @@
+# 팀원2: diffusion/ backend=daam  — DAAM 0.2.0(2024-01, 최신)이 요구하는 버전 고정
+# DAAM 0.2.0 의 install_requires: diffusers==0.21.2, transformers==4.30.2, accelerate==0.23.0
+# 주의: transformers 4.30.2 → tokenizers<0.14 는 Python 3.12 wheel이 없어 Colab(3.12)에서 빌드 실패 가능.
+#       → Python 3.10/3.11 conda env 에서 사용하거나, 안 되면 member2-diffusion-hook.txt (backend=hook) 사용.
+#   conda create -n rs-daam python=3.10 -y && conda activate rs-daam
+#   pip install torch==2.1.2 torchvision==0.16.2 --index-url https://download.pytorch.org/whl/cu121
+#   pip install -r requirements/member2-diffusion-daam.txt
+-r ../requirements.txt
+numpy<2                  # 구버전 diffusers/transformers + torch 2.1 은 numpy 1.x 기준
+diffusers==0.21.2
+transformers==4.30.2
+accelerate==0.23.0
+huggingface_hub==0.25.2  # diffusers 0.21 이 쓰는 cached_download 가 0.26 에서 제거됨
+daam==0.2.0

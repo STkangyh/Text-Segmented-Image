@@ -1,0 +1,10 @@
+# 공통 + 평가(eval/) + 테스트. GPU 불필요. 팀원3은 이것만 설치하면 된다.
+#   pip install -r requirements.txt
+numpy>=1.24
+pillow>=10.0
+opencv-python-headless>=4.8   # ReasonSeg polygon → mask (LISA 원본 코드와 같은 cv2.fillPoly)
+pandas>=2.0
+pyyaml>=6.0
+matplotlib>=3.7
+tqdm>=4.65
+pytest>=7.0
