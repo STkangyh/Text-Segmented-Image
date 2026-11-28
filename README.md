@@ -157,6 +157,11 @@ from google.colab import drive; drive.mount('/content/drive')
 - threshold 기본값은 Otsu. heatmap이 `heatmaps/C/`에 저장되므로 GPU 없이 다시 자를 수 있다:
   `python -m diffusion.rethreshold --threshold 0.4 --method-name C_t040`
   (**threshold는 val에서 고르고 test에 그대로 적용**할 것 — test에서 고르면 leakage.)
+- val에서 고른 threshold를 test에 적용할 때는 두 split의 `masks/C/_run.json`에서 backend, model_id, prompt_version, query_index와 threshold를 제외한 모든 settings가 일치해야 한다.
+  `c_threshold.json`의 `val_rewrites_digest`는 val 입력의 출처 기록이다. split마다 이미지 ID와 noun phrase가 달라지므로 digest는 split 간 대조에서 제외한다.
+  1. `python -m diffusion.sweep_threshold --split val` (기본 gIoU, 결과는 `val/results/`)
+  2. `python -m diffusion.rethreshold --split test --from-val`
+  3. `python -m eval.evaluate --split test --method C_val`
 - 어떤 backend를 썼는지는 `masks/C/_run.json`에 기록된다. 보고서에 명시할 것.
 
 ## 팀원3 — 평가 (GPU 불필요)

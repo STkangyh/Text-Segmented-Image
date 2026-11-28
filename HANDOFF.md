@@ -7,9 +7,16 @@
 
 | branch | 누가 | 고치는 폴더 | 할 일 | 시작 |
 |---|---|---|---|---|
-| | | | | |
 
 ## 기록
+
+### 2026-11-28 · codex/threshold-sweep · Codex · 방법 C의 val threshold 선택
+
+- `diffusion.sweep_threshold`가 val heatmap을 한 번씩 읽고 gIoU·cIoU(%)를 비교해 CSV, 곡선 PNG, 선택값과 출처를 담은 `c_threshold.json`을 저장한다. 기본 후보는 0.05 간격의 숫자 19개와 Otsu다. 숫자와 Otsu의 점수가 모두 같으면 숫자를 우선한다.
+- `c_threshold.json`에 val의 backend, model_id, prompt_version, query_index, threshold를 제외한 settings를 저장한다. `--from-val`은 현재 split의 `masks/C/_run.json`과 이 항목들을 대조해 일치하면 `masks/C_val/`에 선택값을 적용한다. `val_rewrites_digest`는 val 입력의 출처로만 보관하고, C_val의 `rewrites_digest`에는 현재 split의 digest를 기록한다. README 팀원2 절에 이 기준을 반영했다.
+- `rethreshold --force`는 기존 출력 폴더의 설정 불일치를 허용한다. 기존 mask까지 다시 만들 때는 `--overwrite`를 함께 쓴다. sweep은 누락된 heatmap이 있을 때만 누락 장수를 출력한다.
+- toy 테스트에서 val과 test의 noun phrase와 기존 threshold가 달라도 선택값이 적용되고, backend, model_id, prompt_version, query_index, timesteps 중 하나라도 다르면 중단되는 것을 확인했다. 출력 설정이 다를 때 resume 거부 및 `--force --overwrite` 재실행, heatmap 누락 유무에 따른 출력도 확인했다.
+- `python -m pytest -p no:cacheprovider` 전체 48개 통과. diffusers 미설치로 attention hook 테스트 모듈 1개를 건너뛰었다. 실제 ReasonSeg와 GPU backend 검증은 남아 있다. 변경은 작업 트리에 있다.
 
 ### 2026-11-28 · codex/dev · Codex · 정성 분석 리뷰 반영
 - 그림을 `results/figures/qualitative/<pick>[_<type>]/`에 저장하고 같은 이미지의 PNG를 교체한다.
