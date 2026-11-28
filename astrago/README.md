@@ -16,6 +16,8 @@ DAAM은 4.30.2에 묶여 있으며 Python 3.12에서는 설치가 안 된다. ho
 
 ## 1. 이미지 빌드하고 Docker Hub에 올리기 (Mac, 한 사람만)
 
+**이미 올려 둠: `0hoooni/tsi-gpu:0.1`** (2026-11-28, digest `sha256:ce2050909141…`). Dockerfile이나 requirements를 바꿨을 때만 태그를 올려서(`0.2`) 다시 빌드한다.
+
 Mac은 arm64이고 서버는 amd64다. **반드시 `--platform linux/amd64`** 로 빌드한다. 빌드는 **repo 루트에서** 한다.
 
 ```bash
@@ -33,7 +35,7 @@ docker buildx build --platform linux/amd64 -f astrago/Dockerfile -t <dockerhub-i
 | 잡 종류 | 인터랙티브 잡 |
 | GPU | 토글 켜고 MIG `3g.40gb` 1개 |
 | CPU / MEM | 예: 16 Core / 125 GB (core 수가 다르면 `NCPU=<수> source astrago/env.sh`) |
-| 이미지 | Custom → `<dockerhub-id>/tsi-gpu:0.1` |
+| 이미지 | Custom → `0hoooni/tsi-gpu:0.1` (public, amd64, 압축 5.3 GB) |
 | 데이터셋 경로 | 워크스페이스 데이터셋 → Mount Path `/data/test` (다르면 `WS=<경로> source astrago/env.sh`) |
 | 실행 명령 | 비워 두면 `code-server --cert=false --auth=none --bind-addr=0.0.0.0:8080 /workspace` |
 | 포트 | 8080 → 서비스 포트 30000–32767 중 하나 |
