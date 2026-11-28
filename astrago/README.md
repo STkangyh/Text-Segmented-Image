@@ -145,6 +145,7 @@ echo $WS && pwd && nvidia-smi -L        # /data/reasonseg, .../Text-Segmented-Im
 | 증상 | 확인할 것 |
 |---|---|
 | 상태가 계속 대기 / Pending | 워크스페이스 MIG 한도를 다른 워크로드가 쓰고 있음. 안 쓰는 워크로드를 **제어**의 전원 아이콘으로 끄기 |
+| 이벤트에 `forbidden: exceeded quota: ws-... used: ... mig-3g.40gb=1` | 같은 워크스페이스에 **이미 켜진 워크로드**가 한도(CPU 16, MEM 125, MIG 1)를 다 쓰고 있음. 워크스페이스 워크로드 목록("내가 생성한 워크로드 보기" 체크 해제)에서 실행중인 것을 찾아 끄거나 지우고 다시 만든다. 그 워크로드가 쓸 만하면 새로 만들지 말고 그 웹터미널에서 이어서 한다 |
 | 바로 Error / 재시작 반복 | **로그** 확인. `exec format error`면 이미지가 amd64가 아님 (1번 다시 빌드). `bash: -c: syntax error`면 실행 명령이 한 줄로 안 들어감 → 아래 대체 명령 |
 | 로그에 `git clone` 실패 | 인터넷 확인 (`curl -sI https://github.com \| head -1`). code-server는 `/data/reasonseg`로 뜨므로 웹터미널에서 clone하고 워크로드 재시작 |
 | `nvidia-smi` 없음 / `CUDA를 쓸 수 없습니다` | GPU 선택 토글과 MIG 슬라이더(1)를 확인하고 워크로드를 새로 만든다 |
