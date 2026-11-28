@@ -11,6 +11,12 @@
 
 ## 기록
 
+### 2026-11-28 · codex/dev · Codex
+- `8324923`에서 `eval.visualize` CLI와 toy 테스트를 추가했다. 이미지별 PNG는 split의 `results/figures/qualitative/`에 저장한다.
+- `python -m pytest` 전체 39개 통과. diffusers가 없어 attention hook 테스트 모듈 1개는 건너뛰었다.
+- toy 데이터와 mock mask로 유형 필터, 방법별 순위, 누락 파일 처리 및 PNG 생성을 확인했다. 실제 ReasonSeg와 GPU 모델 출력은 확인하지 않았다.
+- 실제 출력 확인 예시: `python -m eval.visualize --split val --pick b_gt_c --type location --k 5`.
+
 <!--
 ### YYYY-MM-DD · <branch> · <claude|codex|이름>
 - 한 일:
