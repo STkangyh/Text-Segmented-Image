@@ -7,9 +7,11 @@ MIG `3g.40gb`(A100의 40 GiB slice)면 Qwen2.5-VL-7B를 bf16으로 그대로 올
 |---|---|
 | `Dockerfile` | PyTorch 2.10 (CUDA 12.8, Python 3.12) + code-server + 팀원1·3 패키지(transformers 5.9.0) + SAM 3 공식 repo(commit 고정) + gdown, uv |
 | `gpu_check.py` | `python astrago/gpu_check.py` (이미지 안 `/opt/tools/`에도 있지만 repo 쪽이 최신). GPU·driver, 모델 세 개가 메모리에 들어가는지, 데이터 경로 쓰기, HF_HOME 위치, 인터넷, HF gated model 접근 |
-| `env.sh` | 터미널마다 `source`. HF 캐시·venv·결과를 전부 데이터셋 경로 아래로, thread 16개 제한, `use_env base/hook/daam` |
+| `env.sh` | 터미널 환경 (start.sh가 자동 적용). HF 캐시·venv·결과를 전부 데이터셋 경로 아래로, thread 16개 제한, `use_env base/hook/daam` |
 | `setup_venv.sh` | 팀원2용 venv (`hook`: 이미지 torch 공유 / `daam`: Python 3.10 + torch 2.1.2 + DAAM 고정 버전) |
 | `get_reasonseg.sh` | ReasonSeg val/test를 LISA Google Drive에서 직접 받아 `datasets/ReasonSeg/`로 풀기. 다시 실행하면 이어서 받기 |
+| `start.sh` | 워크로드 실행 명령이 부름. git pull, 터미널에 `env.sh` 자동 적용, code-server 시작 |
+| `first_setup.sh` | 처음 한 번: 데이터 받기 → pytest → 팀원2 venv |
 
 환경을 이미지 하나와 venv 두 개로 나눈 이유는 transformers 버전이다. 팀원1은 5.9.0(Sam3Model)을 쓰고,
 DAAM은 4.30.2에 묶여 있으며 Python 3.12에서는 설치가 안 된다. hook은 4.48.3이다. 셋이 한 python에 같이 들어갈 수 없다.
@@ -28,34 +30,155 @@ docker buildx build --platform linux/amd64 -f astrago/Dockerfile -t <dockerhub-i
 - 베이스 이미지 약 4.4 GB, 추가 레이어 약 1–2 GB.
 - 이미지에는 코드, 데이터, 토큰이 들어가지 않는다 (`.dockerignore`가 requirements와 `gpu_check.py`만 보냄). 그래서 Docker Hub 저장소를 public으로 두어도 된다. public이면 Astrago에서 "Private Image" 설정이 필요 없다.
 
-## 2. Astrago 워크로드 설정
+## 2. Astrago에서 워크스페이스·워크로드 만들기
 
-| 항목 | 값 |
+Astrago 사용법 PDF(8쪽짜리 화면 캡처 가이드)와 같은 순서다. 괄호 안 쪽수는 그 PDF의 쪽이다. 화면 문구는 PDF 캡처 기준이라 조금 다를 수 있다.
+
+### 2-1. 워크스페이스 만들기 (1쪽, 팀에서 한 번)
+
+상단 **워크스페이스** → **+ 워크스페이스 생성**.
+
+| 칸 | 넣을 값 |
 |---|---|
-| 잡 종류 | 인터랙티브 잡 |
-| GPU | 토글 켜고 MIG `3g.40gb` 1개 |
-| CPU / MEM | 예: 16 Core / 125 GB (core 수가 다르면 `NCPU=<수> source astrago/env.sh`) |
-| 이미지 | Custom → `0hoooni/tsi-gpu:0.1` (public, amd64, 압축 5.3 GB) |
-| 데이터셋 경로 | 워크스페이스 데이터셋(예: 이름 `reasonseg`) → Mount Path `/data/reasonseg` (다르면 `WS=<경로> source astrago/env.sh`) |
-| 실행 명령 | 아래 명령 한 줄 그대로 |
-| 포트 | 8080 → 서비스 포트 30000–32767 중 하나 |
+| 워크스페이스 이름 | `reasonseg` (아무 이름이나 됨) |
+| 워크스페이스 설명 | `ML 팀 프로젝트: training-free ReasonSeg 비교` |
+| 할당 리소스 | CPU 16 Core, 메모리 125 GB, MIG `3g.40gb` 1개 (화면에 나온 최대값 그대로) |
 
-**실행 명령** (Command 칸에 한 줄로):
+→ **워크스페이스 생성**.
+
+- 할당 리소스는 워크스페이스 전체의 한도다. MIG가 1개면 GPU 워크로드는 **한 번에 하나만** 뜬다. 팀원1과 팀원2가 GPU를 동시에 쓰려면 MIG 2개를 할당할 수 있는지 확인한다. 안 되면 같은 워크로드 하나를 tmux 창으로 나눠 쓴다 (4번 참고. 40 GiB에 SAM 3 + SD 1.5가 같이 들어간다).
+- 팀원이 같은 워크스페이스를 쓰려면 워크스페이스에 팀원을 추가해야 할 수 있다 (PDF에는 없음. 메뉴에 멤버 설정이 있는지 확인).
+
+### 2-2. 워크로드 만들기 (2–3쪽)
+
+워크스페이스 카드 클릭 → **+ 워크로드 생성**.
+
+**작업 유형**: **인터랙티브 잡 (IDE)** 선택 (배치 잡 아님).
+
+**메타데이터**
+
+| 칸 | 넣을 값 |
+|---|---|
+| 워크로드 이름 | `tsi-m1` (팀원1), `tsi-m2` (팀원2), `tsi-eval` (팀원3). 이름 규칙은 입력칸 안내문을 따른다 (영문 소문자·숫자·`-`면 안전) |
+| 워크로드 설명 | 예: `rewrite + SAM 3 (A, B)` |
+
+### 2-3. 리소스와 이미지 (4쪽)
+
+| 칸 | 넣을 값 |
+|---|---|
+| 노드 | 싱글 노드 |
+| GPU 선택 | 토글 **켜기** → MIG 목록에서 **`3g.40gb`** 칸 클릭 (팀원3 평가만 할 때는 토글 끄기) |
+| 자원 프리셋 | 사용자 설정 자원 할당 |
+| MIG - 3g.40gb | 슬라이더 **1** (처음에 0으로 되어 있으니 꼭 올리기) |
+| CPU | **16** Core (최대) |
+| MEM | **125** GB (최대) |
+| 이미지 | **Custom** 선택, Private Image **끔**, 칸에 `0hoooni/tsi-gpu:0.1` |
+
+- 이미지 이름 앞에 `docker.io/`나 `https://`를 붙이지 않는다. public 이미지라 Private Image 설정이 필요 없다.
+- CPU를 16이 아닌 값으로 했다면 터미널에서 `NCPU=<그 값> source astrago/env.sh`로 thread 수를 맞춘다.
+- 처음 뜰 때 이미지(압축 5.3 GB)를 받느라 몇 분 걸릴 수 있다. 같은 노드에서 두 번째부터는 빠르다.
+
+### 2-4. 데이터셋 경로 (5–6쪽)
+
+**작업** 칸에서 소스코드와 모델 경로는 비워 둔다 (코드는 실행 명령이 GitHub에서 받는다). **데이터셋 경로**만 추가한다.
+
+1. **+ 데이터셋 경로 추가** → "데이터셋 경로 추가하기" 창이 뜬다.
+2. 타입 **워크스페이스**.
+3. 데이터셋 경로 목록이 비어 있으면 오른쪽 위 **+ 데이터셋 경로 추가** → "공유 데이터셋 경로 추가" 창:
+   - 데이터셋 경로 목록에서 `ASTRAGO NFS ...` 항목 선택 (PDF에서는 `test_1`)
+   - Default Mount Path: **`/data/reasonseg`**
+   - **추가**
+4. 다시 "데이터셋 경로 추가하기" 창에서 방금 그 NFS 항목 선택, Mount Path **`/data/reasonseg`** → **확인**.
+
+- 목록에 아무것도 안 나오면 타입을 **사용자**로 눌렀다가 다시 **워크스페이스**로 돌아오면 나온다 (PDF 6쪽).
+- Mount Path는 꼭 `/data/reasonseg`로 한다. 스크립트 기본값이 이 경로다. 다르게 했다면 실행 명령의 `/data/reasonseg` 두 곳과 터미널의 `WS=`를 같이 바꿔야 한다.
+- **이 경로만 남는다.** 컨테이너의 다른 곳(`/workspace`, `/root` 등)은 워크로드를 지우면 사라진다. 코드, 데이터, 모델 캐시, venv, 결과가 전부 `/data/reasonseg` 아래에 쌓이게 스크립트가 맞춰 두었다.
+- 같은 NFS 항목을 다른 프로젝트(예: wearable-research가 `/data/test`로 쓰는 `test_1`)와 같이 쓰면 두 프로젝트 파일이 같은 폴더에 보인다. 이 프로젝트가 만드는 것은 `Text-Segmented-Image/`, `hf_cache/`, `venvs/`, `_zips/`, `logs/`, `.cache/`, `.code-server-password`뿐이라 이름은 겹치지 않는다.
+- 이 NFS 경로는 팀원 워크로드(`tsi-m1`, `tsi-m2`, `tsi-eval`)가 모두 같이 본다. 그래서 `rewrites.json`이나 mask를 따로 주고받지 않아도 된다.
+
+### 2-5. Command, 환경 변수, 포트 (7쪽)
+
+**실행 명령어** 칸에 아래 한 줄을 그대로 붙여 넣는다 (PDF 예시의 `code-server ...` 대신).
 
 ```bash
 bash -c 'cd /data/reasonseg && (test -d Text-Segmented-Image || git clone -q https://github.com/STkangyh/Text-Segmented-Image.git); if [ -f Text-Segmented-Image/astrago/start.sh ]; then exec bash Text-Segmented-Image/astrago/start.sh; else exec code-server --cert=false --auth=none --bind-addr=0.0.0.0:8080 /data/reasonseg; fi'
 ```
 
+| 칸 | 넣을 값 |
+|---|---|
+| 환경 변수 | 추가하지 않음 |
+| 포트 | 미리 있는 `vscode` / `8080` 줄의 서비스 포트 칸에 **30000–32767 중 하나** (예: 팀원1 `31001`, 팀원2 `31002`, 팀원3 `31003`). 다른 워크로드와 겹치면 안 된다 |
+
+→ 오른쪽 아래 **워크로드 생성**.
+
 워크로드가 뜰 때마다 [start.sh](start.sh)가 아래를 한다.
 1. repo가 없으면 clone하고, 있으면 `git pull --ff-only`. 로컬 수정이 있거나 인터넷이 안 되면 pull을 건너뛰고 그대로 뜬다.
-2. code-server 터미널을 열면 `env.sh`가 자동으로 적용된다. `source`를 따로 안 해도 된다.
+2. code-server 터미널과 웹터미널을 열면 `env.sh`가 자동으로 적용된다 (`~/.bashrc`에 추가).
 3. code-server를 repo 폴더로 연다. clone이 실패하면 `/data/reasonseg`로 연다.
 
-code-server 비밀번호를 걸려면 터미널에서 한 번 아래를 실행하고 워크로드를 다시 시작한다. 파일이 없으면 비밀번호 없이(`--auth=none`) 뜬다.
+### 2-6. 접속하고 확인하기 (8쪽)
+
+워크로드 목록에서 상태가 **실행중**이 되면 **접근기능** 아이콘을 쓴다.
+
+| 아이콘 | 하는 일 |
+|---|---|
+| 가운데 (터미널 모양) | **웹터미널**. root 셸 |
+| 오른쪽 (링크 모양) | 서비스 포트로 code-server 열기 |
+
+워크로드 이름을 누르면 상세정보 / **로그** / 웹터미널 / 모니터링 / 이벤트 이력 / 파일 목록이 있다.
+
+처음 뜬 직후 **로그**에서 아래 줄이 보이면 정상이다.
+
+```
+[start] WS=/data/reasonseg REPO=/data/reasonseg/Text-Segmented-Image auth=none
+... HTTP server listening on http://0.0.0.0:8080/
+```
+
+웹터미널에서 확인한다.
+
+```bash
+echo $WS && pwd && nvidia-smi -L        # /data/reasonseg, .../Text-Segmented-Image, MIG 3g.40gb 1개
+```
+
+### 2-7. 잘 안 될 때
+
+| 증상 | 확인할 것 |
+|---|---|
+| 상태가 계속 대기 / Pending | 워크스페이스 MIG 한도를 다른 워크로드가 쓰고 있음. 안 쓰는 워크로드를 **제어**의 전원 아이콘으로 끄기 |
+| 바로 Error / 재시작 반복 | **로그** 확인. `exec format error`면 이미지가 amd64가 아님 (1번 다시 빌드). `bash: -c: syntax error`면 실행 명령이 한 줄로 안 들어감 → 아래 대체 명령 |
+| 로그에 `git clone` 실패 | 인터넷 확인 (`curl -sI https://github.com \| head -1`). code-server는 `/data/reasonseg`로 뜨므로 웹터미널에서 clone하고 워크로드 재시작 |
+| `nvidia-smi` 없음 / `CUDA를 쓸 수 없습니다` | GPU 선택 토글과 MIG 슬라이더(1)를 확인하고 워크로드를 새로 만든다 |
+| `/data/reasonseg`가 없음 | 데이터셋 경로의 Mount Path 오타. 워크로드를 새로 만든다 |
+
+**대체 실행 명령**: 실행 명령어 칸이 `bash -c '...'`를 제대로 받지 못하면, PDF 예시처럼 아래만 넣는다.
+
+```bash
+code-server --cert=false --auth=none --bind-addr=0.0.0.0:8080 /data/reasonseg
+```
+
+그다음 웹터미널에서 한 번 실행한다.
+
+```bash
+cd /data/reasonseg && git clone https://github.com/STkangyh/Text-Segmented-Image.git
+echo "source /data/reasonseg/Text-Segmented-Image/astrago/env.sh" >> ~/.bashrc
+```
+
+`~/.bashrc`는 워크로드를 새로 만들 때마다 사라지므로 두 번째 줄은 매번 다시 한다.
+
+### 2-8. code-server 비밀번호 (선택)
+
+비밀번호 파일이 없으면 `--auth=none`이라 서비스 포트를 아는 사람은 누구나 들어올 수 있다. 걸려면 웹터미널에서 한 번 실행하고 워크로드를 다시 시작한다.
 
 ```bash
 openssl rand -base64 12 > /data/reasonseg/.code-server-password && cat /data/reasonseg/.code-server-password
 ```
+
+이 파일은 공유 경로에 있으므로 팀원 셋이 같은 비밀번호를 쓴다.
+
+### 2-9. 다 쓴 뒤
+
+- GPU는 다른 사용자와 나눠 쓴다. 돌리는 작업이 없으면 **제어**의 전원 아이콘으로 워크로드를 끈다. `/data/reasonseg` 아래 파일은 그대로 남는다.
+- tmux로 돌리는 작업은 웹터미널 창을 닫아도 계속 돈다. 하지만 워크로드를 끄면 멈춘다. 다시 켜서 같은 명령을 실행하면 이미지 단위로 이어서 진행한다.
 
 ## 3. 처음 한 번 (워크스페이스당)
 
