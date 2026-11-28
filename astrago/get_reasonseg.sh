@@ -8,7 +8,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."            # repo 루트
 
-WS="${WS:-/data/test}"
+WS="${WS:-/data/reasonseg}"
 ZIP_DIR="${ZIP_DIR:-$WS/_zips}"
 OUT="${OUT:-datasets/ReasonSeg}"
 DRY_RUN="${DRY_RUN:-0}"

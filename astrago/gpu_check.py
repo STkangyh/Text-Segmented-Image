@@ -5,8 +5,8 @@ wearable-research/code/astrago_image/gpu_check.py 를 이 프로젝트에 맞게
 HF 캐시·데이터 경로·gated model 접근을 확인한다.
 
 사용법 (워크로드 터미널에서):
-    python /opt/tools/gpu_check.py                    # WS=/data/test 기준
-    python /opt/tools/gpu_check.py --ws /data/test    # 데이터셋 마운트 경로 지정
+    python /opt/tools/gpu_check.py                    # WS=/data/reasonseg 기준
+    python /opt/tools/gpu_check.py --ws /data/reasonseg    # 데이터셋 마운트 경로 지정
     python /opt/tools/gpu_check.py --allow-cpu        # GPU 없이 스크립트 동작만 확인
 """
 import argparse
@@ -174,7 +174,7 @@ def check_packages():
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--ws", default=os.environ.get("WS", "/data/test"), help="데이터셋 Mount Path")
+    ap.add_argument("--ws", default=os.environ.get("WS", "/data/reasonseg"), help="데이터셋 Mount Path")
     ap.add_argument("--allow-cpu", action="store_true", help="GPU 없이 스크립트 동작만 확인")
     ap.add_argument("--offline", action="store_true", help="인터넷·HF 점검 건너뛰기")
     a = ap.parse_args()
