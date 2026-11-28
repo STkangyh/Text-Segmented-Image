@@ -1,0 +1,5 @@
+# astrago/Dockerfile 빌드에 필요한 파일만 보낸다 (datasets/, outputs/ 등은 수 GB라 제외)
+*
+!requirements.txt
+!requirements/
+!astrago/gpu_check.py

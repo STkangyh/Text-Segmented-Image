@@ -30,6 +30,7 @@ eval/                     [팀원3] labels.csv, gIoU·cIoU, 유형별 집계, bo
 requirements.txt          공통 + eval (CPU)
 requirements/             역할별 GPU 환경 (버전 고정)
 notebooks/                Colab notebook (팀원1)
+astrago/                  Astrago GPU 서버용 Docker 이미지, GPU 점검, 데이터 받기, venv, tmux 실행 안내
 scripts/                  실제 모델로 5장 돌려보는 smoke test
 tests/                    pytest (가짜 mask로 metric 검증, mock backend로 전체 파이프라인 검증)
 ```
@@ -95,7 +96,9 @@ python -m data.make_toy_dataset --out datasets/toy --n 6
 **Colab에서 할 때**: [notebooks/member1_colab.ipynb](notebooks/member1_colab.ipynb)를 위에서부터 실행한다.
 Drive 연결, 설치, 데이터 준비, 5장 smoke test(그림으로 확인), `rewrites.json`, A·B mask, 넘기기 전 확인까지 들어 있다.
 코드는 GitHub에 push하지 않았다면 `git archive -o text-segmented-image.zip HEAD`로 만든 zip을 팀 Drive에 올려서 쓴다.
-GPU는 L4/A100을 권장한다. T4(16GB)에서는 Qwen2.5-VL-7B가 bf16으로 올라가지 않아서 notebook이 자동으로
+**Astrago 서버에서 할 때**: [astrago/README.md](astrago/README.md). MIG 3g.40gb면 bf16 그대로 돌아가고, 데이터는 서버에서 직접 받는다.
+
+Colab GPU는 L4/A100을 권장한다. T4(16GB)에서는 Qwen2.5-VL-7B가 bf16으로 올라가지 않아서 notebook이 자동으로
 `rewrite.quantization=4bit`, `rewrite.dtype=float16`으로 바꾼다. 이 설정은 `rewrites.json` meta에 기록되고,
 설정이 섞이면 이어서 실행할 때 멈춘다. val과 test는 같은 설정으로 만든다.
 
@@ -120,6 +123,7 @@ python -m sam3_seg.run --method B --split val
 ## 팀원2 — diffusion (Colab 또는 팀원1 GPU)
 
 입력: 팀원1이 공유한 `rewrites.json`을 `outputs/<split>/rewrites.json`에 둔다 (Drive 공유 권장).
+Astrago 서버에서는 `bash astrago/setup_venv.sh daam` (또는 `hook`) 후 `use_env daam` ([astrago/README.md](astrago/README.md)).
 
 **환경 두 가지** (DAAM이 오래된 diffusers에 묶여 있어서):
 
