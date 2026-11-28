@@ -95,7 +95,7 @@ python -m data.make_toy_dataset --out datasets/toy --n 6
 
 **Colab에서 할 때**: [notebooks/member1_colab.ipynb](notebooks/member1_colab.ipynb)를 위에서부터 실행한다.
 Drive 연결, 설치, 데이터 준비, 5장 smoke test(그림으로 확인), `rewrites.json`, A·B mask, 넘기기 전 확인까지 들어 있다.
-코드는 GitHub에 push하지 않았다면 `git archive -o text-segmented-image.zip HEAD`로 만든 zip을 팀 Drive에 올려서 쓴다.
+코드는 notebook이 GitHub([STkangyh/Text-Segmented-Image](https://github.com/STkangyh/Text-Segmented-Image))에서 clone한다.
 **Astrago 서버에서 할 때**: [astrago/README.md](astrago/README.md). MIG 3g.40gb면 bf16 그대로 돌아가고, 데이터는 서버에서 직접 받는다.
 
 Colab GPU는 L4/A100을 권장한다. T4(16GB)에서는 Qwen2.5-VL-7B가 bf16으로 올라가지 않아서 notebook이 자동으로

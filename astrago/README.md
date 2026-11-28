@@ -42,31 +42,28 @@ docker buildx build --platform linux/amd64 -f astrago/Dockerfile -t <dockerhub-i
 
 ## 3. 처음 한 번 (워크스페이스당)
 
-**코드 올리기.** 아직 GitHub에 올리지 않았으므로 Mac에서 zip을 만들어 웹 UI로 `/data/test`에 올린다 (2 GB 한도 안쪽, 수백 KB).
+**코드 받기.** 데이터셋 경로 아래에 clone해야 워크로드를 지워도 남는다.
 
 ```bash
-git archive -o tsi.zip HEAD                       # Mac, repo 루트에서
+cd /data/test && git clone https://github.com/STkangyh/Text-Segmented-Image.git
+cd /data/test/Text-Segmented-Image && git pull      # 이후 갱신
 ```
-
-```bash
-cd /data/test && unzip -o tsi.zip -d Text-Segmented-Image    # 서버
-```
-
-GitHub에 올린 뒤에는 `cd /data/test && git clone <repo-url> Text-Segmented-Image` 후 `git pull`로 갱신한다.
 
 **나머지는 tmux 안에서** 한다. 웹 터미널이 끊겨도 계속 돈다.
 
 ```bash
 tmux -u new -s setup
 source /data/test/Text-Segmented-Image/astrago/env.sh      # 이후 cwd = repo 루트
-python /opt/tools/gpu_check.py                             # [FAIL]이 없어야 함
-hf auth login                                              # facebook/sam3 gated 승인 받은 계정
-python /opt/tools/gpu_check.py                             # HF 접근 OK 확인
-bash astrago/get_reasonseg.sh                              # val 264 MB + test 1.12 GB → datasets/ReasonSeg/
-python -m pytest -q                                        # 기본 python에서는 attn_hook 1개 skip (diffusers 없음)
-bash astrago/setup_venv.sh daam                            # 팀원2: 약 6 GB, 안 되면 hook
-bash astrago/setup_venv.sh hook
+hf auth login                                              # facebook/sam3 gated 승인 받은 계정, read 전용 token
+python /opt/tools/gpu_check.py                             # [FAIL]이 없어야 함. HF 접근 OK 확인
+bash astrago/first_setup.sh 2>&1 | tee -a $WS/logs/first_setup.log    # 데이터 + pytest + 팀원2 venv (20–40분)
 ```
+
+`first_setup.sh`는 아래를 차례로 한다. 끊기면 다시 실행하면 끝난 단계는 건너뛴다.
+1. `get_reasonseg.sh`: val 264 MB + test 1.12 GB → `datasets/ReasonSeg/`
+2. `python -m pytest -q`: 기본 python에서는 attn_hook 1개 skip (diffusers 없음)
+3. `setup_venv.sh daam` (약 6 GB). 실패하면 경고만 하고 넘어간다 → 팀원2는 hook을 쓴다
+4. `setup_venv.sh hook` (약 1 GB) + hook venv에서 pytest
 
 - `get_reasonseg.sh`가 Google Drive 다운로드 한도에 걸리면 브라우저로 받은 `val.zip`·`test.zip`을 웹 UI로 `/data/test/_zips/`에 올리고 다시 실행한다.
 - HF 토큰은 `$HF_HOME/token`, 즉 `/data/test/hf_cache/token`에 저장된다. 워크스페이스 데이터셋에 접근하는 사람은 이 토큰을 읽을 수 있다. **read 권한만 있는 fine-grained token**을 쓴다.

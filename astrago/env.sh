@@ -11,6 +11,7 @@ export HF_HOME="${HF_HOME:-$WS/hf_cache}"          # Qwen 16 GB + SAM 3 + SD 1.5
 export UV_CACHE_DIR="${UV_CACHE_DIR:-$WS/.cache/uv}"
 export UV_LINK_MODE=copy
 export VENV_DIR="${VENV_DIR:-$WS/venvs}"
+[ -d "$WS" ] && mkdir -p "$WS/logs"                # tee -a $WS/logs/... 용
 
 # CPU가 256 core로 보여도 할당은 16 core: thread를 안 줄이면 경합으로 크게 느려진다
 NCPU="${NCPU:-16}"
