@@ -43,10 +43,56 @@ def test_visualize_cli(toy_root, tmp_path, with_csv):
         save_heatmap(split / "heatmaps/C/toy_000.png", samples[0].load_gt() == 1)
     proc = run_module("eval.visualize", "--set", f"paths.data_root={toy_root}", "--output-root",
                       str(tmp_path), "--type", "location", "--pick", "b_gt_c", "--k", "3")
-    figures = list((out / "figures/qualitative").glob("*.png"))
+    figures = list((out / "figures/qualitative/b_gt_c_location").glob("*.png"))
     assert [p.stem for p in figures] == ["toy_000"]
-    assert "[경고]" in proc.stdout and "masks/A" in proc.stdout
+    assert proc.stdout.count("[경고] masks/A 없음 1장") == 1
     with Image.open(figures[0]) as im:
         assert im.format == "PNG" and im.width > 3 * im.height
         rgb = np.asarray(im.convert("RGB"))
         assert np.any((rgb[..., 0] > 150) & (rgb[..., 1] < 70) & (rgb[..., 2] > 150))
+
+
+def test_custom_methods_and_overwrite(toy_root, tmp_path):
+    cfg = load_config(overrides=[f"paths.data_root={toy_root}", f"paths.output_root={tmp_path}"])
+    samples = list(dataset_from_config(cfg))
+    results = tmp_path / "val/results"
+    results.mkdir(parents=True)
+    methods = ("B", "C_t040")
+    for sample in samples[:2]:
+        for method in methods:
+            save_mask(mask_dir(cfg, method) / f"{sample.image_id}.png", sample.load_gt() == 1)
+
+    left, right = (s.image_id for s in samples[:2])
+    csv_path = results / "per_image.csv"
+
+    def write_scores(left_score):
+        csv_path.write_text(f"image_id,method,iou\n{left},B,{left_score}\n{left},C_t040,0.1\n"
+                            f"{right},B,0.1\n{right},C_t040,0.8\n")
+
+    write_scores(0.9)
+    args = ("--set", f"paths.data_root={toy_root}", "--output-root", str(tmp_path),
+            "--method", "B", "--method", "C_t040", "--compare", *methods)
+    proc = run_module("eval.visualize", *args, "--pick", "b_gt_c")
+    for method in methods:
+        assert proc.stdout.count(f"masks/{method} 없음 {len(samples) - 2}장") == 1
+    root = results / "figures/qualitative"
+    figure = root / "b_gt_c" / f"{left}.png"
+    assert list(figure.parent.glob("*.png")) == [figure]
+    with Image.open(figure) as im:
+        # 두 방법을 선택하면 RGB, GT, 방법 둘, heatmap까지 다섯 패널이다.
+        assert 3.5 < im.width / im.height < 4
+    original = figure.read_bytes()
+    run_module("eval.visualize", *args, "--pick", "c_gt_b")
+    assert [p.stem for p in (root / "c_gt_b").glob("*.png")] == [right]
+    assert figure.read_bytes() == original
+
+    write_scores(0.7)
+    run_module("eval.visualize", *args, "--pick", "b_gt_c")
+    assert figure.read_bytes() != original
+
+
+def test_all_fail_requires_each_selected_method():
+    scores = {"both": {"B": 0.2, "C_t040": 0.4, "A": 1},
+              "missing": {"A": 0, "B": 0, "C": 0},
+              "boundary": {"B": 0.5, "C_t040": 0}}
+    assert select(scores, "all_fail", 3, 7, ("B", "C_t040")) == ["both"]
