@@ -37,23 +37,35 @@ docker buildx build --platform linux/amd64 -f astrago/Dockerfile -t <dockerhub-i
 | CPU / MEM | 예: 16 Core / 125 GB (core 수가 다르면 `NCPU=<수> source astrago/env.sh`) |
 | 이미지 | Custom → `0hoooni/tsi-gpu:0.1` (public, amd64, 압축 5.3 GB) |
 | 데이터셋 경로 | 워크스페이스 데이터셋(예: 이름 `reasonseg`) → Mount Path `/data/reasonseg` (다르면 `WS=<경로> source astrago/env.sh`) |
-| 실행 명령 | 비워 두면 `code-server --cert=false --auth=none --bind-addr=0.0.0.0:8080 /workspace` |
+| 실행 명령 | 아래 명령 한 줄 그대로 |
 | 포트 | 8080 → 서비스 포트 30000–32767 중 하나 |
+
+**실행 명령** (Command 칸에 한 줄로):
+
+```bash
+bash -c 'cd /data/reasonseg && (test -d Text-Segmented-Image || git clone -q https://github.com/STkangyh/Text-Segmented-Image.git); if [ -f Text-Segmented-Image/astrago/start.sh ]; then exec bash Text-Segmented-Image/astrago/start.sh; else exec code-server --cert=false --auth=none --bind-addr=0.0.0.0:8080 /data/reasonseg; fi'
+```
+
+워크로드가 뜰 때마다 [start.sh](start.sh)가 아래를 한다.
+1. repo가 없으면 clone하고, 있으면 `git pull --ff-only`. 로컬 수정이 있거나 인터넷이 안 되면 pull을 건너뛰고 그대로 뜬다.
+2. code-server 터미널을 열면 `env.sh`가 자동으로 적용된다. `source`를 따로 안 해도 된다.
+3. code-server를 repo 폴더로 연다. clone이 실패하면 `/data/reasonseg`로 연다.
+
+code-server 비밀번호를 걸려면 터미널에서 한 번 아래를 실행하고 워크로드를 다시 시작한다. 파일이 없으면 비밀번호 없이(`--auth=none`) 뜬다.
+
+```bash
+openssl rand -base64 12 > /data/reasonseg/.code-server-password && cat /data/reasonseg/.code-server-password
+```
 
 ## 3. 처음 한 번 (워크스페이스당)
 
-**코드 받기.** 데이터셋 경로 아래에 clone해야 워크로드를 지워도 남는다.
-
-```bash
-cd /data/reasonseg && git clone https://github.com/STkangyh/Text-Segmented-Image.git
-cd /data/reasonseg/Text-Segmented-Image && git pull      # 이후 갱신
-```
+**코드**는 위 실행 명령이 `/data/reasonseg/Text-Segmented-Image`에 clone한다 (데이터셋 경로 아래라 워크로드를 지워도 남는다). 직접 갱신할 때는 `git pull`.
 
 **나머지는 tmux 안에서** 한다. 웹 터미널이 끊겨도 계속 돈다.
 
 ```bash
 tmux -u new -s setup
-source /data/reasonseg/Text-Segmented-Image/astrago/env.sh      # 이후 cwd = repo 루트
+source /data/reasonseg/Text-Segmented-Image/astrago/env.sh      # 웹 터미널용. code-server 터미널은 자동 적용
 hf auth login                                              # facebook/sam3 gated 승인 받은 계정, read 전용 token
 python astrago/gpu_check.py                             # [FAIL]이 없어야 함. HF 접근 OK 확인
 bash astrago/first_setup.sh 2>&1 | tee -a $WS/logs/first_setup.log    # 데이터 + pytest + 팀원2 venv (20–40분)
@@ -112,7 +124,7 @@ python -m eval.evaluate --split val
 
 - 데이터, 모델 캐시, venv, 결과는 반드시 데이터셋 경로(`/data/reasonseg`) 아래에 둔다. `env.sh`가 그렇게 설정한다. 컨테이너의 다른 위치는 워크로드를 지우면 사라진다.
 - CPU가 256 core로 보여도 할당은 16 core다. `env.sh`가 `OMP_NUM_THREADS` 등을 16으로 둔다.
-- `--auth=none`이면 포트를 아는 사람은 누구나 code-server에 들어올 수 있다. 서비스 포트가 외부에 열려 있다면 `--auth=password`와 환경 변수 `PASSWORD`를 쓴다.
+- 비밀번호 파일이 없으면 `--auth=none`이라 포트를 아는 사람은 누구나 code-server에 들어올 수 있다. 서비스 포트가 외부에 열려 있다면 위의 `.code-server-password`를 만든다.
 - 이미지의 SAM 3 commit은 `/opt/tsi/SAM3_REF`에 있다. 루트 README의 "환경 기록" 표에 적는다.
 
 ## 확인한 것 (2026-11-28, Mac에서 amd64 에뮬레이션, GPU 없음)
