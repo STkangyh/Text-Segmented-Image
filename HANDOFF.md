@@ -10,6 +10,12 @@
 
 ## 기록
 
+### 2026-11-29 · codex/plot-font · Codex 작성, Claude 리뷰 · 그래프 한글 폰트 fallback
+- 한 일: `eval/plot_font.py`가 실제 한글 glyph가 있는 폰트를 찾고(cache), 없으면 그림 속 글자만 영어로 바꾼다(`plots.py` subset 라벨, `visualize.py`의 "(no mask)"). 콘솔 출력은 한국어 그대로.
+- 확인한 것: pytest 61 passed, 1 skipped. 한글 폰트가 없을 때 Glyph UserWarning이 나지 않는 테스트.
+- 확인 못 한 것: Astrago 서버에서 실제 그림.
+- 남은 일: 한글 라벨을 서버 그림에서도 쓰려면 이미지에 `fonts-noto-cjk` 등을 넣어야 함(재빌드 필요, 사람이 결정).
+
 ### 2026-11-29 · codex/c-oracle · Codex 작성, Claude 리뷰 · C oracle 분석
 - 한 일: `python -m diffusion.oracle_threshold --split val`. 저장된 heatmap으로 global threshold(val `c_threshold.json`) 대비 이미지별 oracle threshold의 gIoU/cIoU 상한, pointing accuracy(최댓값 픽셀이 GT 안인지, 빈 GT 제외), best threshold 분포를 `results/c_oracle_per_image.csv`, `c_oracle_summary.json`에 저장. `masks/`에는 쓰지 않고 JSON에 oracle 표시.
 - 확인한 것: pytest 65 passed, 1 skipped. 리뷰에서 동점 규칙, 빈 GT·누락 처리, provenance 대조를 확인.
