@@ -107,3 +107,29 @@ def test_sam3_autocast_dtype():
         assert isinstance(_autocast("bfloat16"), contextlib.nullcontext)
     with pytest.raises(ValueError):
         _autocast("int8")
+
+
+def test_sam3_candidate_keep_matches_select_mask():
+    """후보만 남겨도 select_mask 결과가 모든 instance를 썼을 때와 같아야 한다 (A·B 공통 규칙 유지)."""
+    import numpy as np
+    import pytest
+    torch = pytest.importorskip("torch")
+    from sam3_seg.backends import candidate_keep, select_mask
+    rng = np.random.default_rng(0)
+    hw = (6, 7)
+    for probs_np in (rng.uniform(0, 1, 20), rng.uniform(0, 0.4, 20), np.zeros(0)):
+        masks = rng.uniform(size=(len(probs_np), *hw)) > 0.5
+        probs = torch.tensor(probs_np, dtype=torch.float32)[None]      # 공식 head 출력처럼 (1, Q)
+        for combine in ("union", "top1"):
+            for fallback in ("top1", "empty"):
+                keep = candidate_keep(probs, 0.5, fallback)[0].numpy()
+                full = select_mask(masks, probs_np.astype(np.float32), hw, 0.5, combine, fallback)
+                sub = select_mask(masks[keep], probs_np[keep].astype(np.float32), hw, 0.5, combine, fallback)
+                assert np.array_equal(full, sub)
+
+
+def test_to_numpy_keeps_bool():
+    import pytest
+    torch = pytest.importorskip("torch")
+    from sam3_seg.backends import _to_numpy
+    assert _to_numpy(torch.ones(2, 3, dtype=torch.bool)).dtype == bool

@@ -16,8 +16,25 @@ from PIL import Image
 
 def _to_numpy(x) -> np.ndarray:
     if hasattr(x, "detach"):
-        x = x.detach().float().cpu().numpy()
+        x = x.detach()
+        if str(x.dtype) != "torch.bool":     # bool mask는 float로 바꾸지 않는다 (큰 이미지에서 메모리 4배)
+            x = x.float()
+        x = x.cpu().numpy()
     return np.asarray(x)
+
+
+def candidate_keep(probs, score_threshold: float, empty_fallback: str):
+    """원본 크기로 upsample할 instance를 고른다.
+
+    select_mask()가 실제로 쓰는 것은 score >= score_threshold 인 instance와 (fallback·top1용) 최고점 1개뿐이다.
+    그 외 instance까지 원본 해상도로 키우면 큰 이미지에서 GPU 메모리가 모자란다
+    (query 약 200개 × 원본 H×W float). 결과 mask는 모든 instance를 키웠을 때와 같다.
+    """
+    keep = probs >= score_threshold
+    if empty_fallback == "top1" and probs.numel() > 0:
+        flat = keep.reshape(-1)
+        flat[probs.reshape(-1).argmax()] = True
+    return keep
 
 
 def _normalize_masks(masks, scores, hw: tuple[int, int], mask_threshold: float):
@@ -77,10 +94,49 @@ def _autocast(dtype_name: str):
     return torch.autocast("cuda", dtype=getattr(torch, dtype_name))
 
 
+def _official_processor_class():
+    """공식 Sam3Processor에서 _forward_grounding의 instance 선택만 candidate_keep()으로 바꾼 class.
+    나머지(head 출력, box 변환, upsample)는 공식 코드와 같다."""
+    import torch
+    from sam3.model import sam3_image_processor as P
+
+    class _Processor(P.Sam3Processor):
+        def __init__(self, model, score_threshold: float, empty_fallback: str):
+            super().__init__(model)
+            self.score_threshold = score_threshold
+            self.empty_fallback = empty_fallback
+
+        @torch.inference_mode()
+        def _forward_grounding(self, state):
+            outputs = self.model.forward_grounding(
+                backbone_out=state["backbone_out"], find_input=self.find_stage,
+                geometric_prompt=state["geometric_prompt"], find_target=None)
+            out_probs = outputs["pred_logits"].sigmoid()
+            presence_score = outputs["presence_logit_dec"].sigmoid().unsqueeze(1)
+            out_probs = (out_probs * presence_score).squeeze(-1)
+
+            keep = candidate_keep(out_probs, self.score_threshold, self.empty_fallback)
+            out_probs = out_probs[keep]
+            out_masks = outputs["pred_masks"][keep]
+            boxes = P.box_ops.box_cxcywh_to_xyxy(outputs["pred_boxes"][keep])
+
+            img_h, img_w = state["original_height"], state["original_width"]
+            scale_fct = torch.tensor([img_w, img_h, img_w, img_h]).to(self.device)
+            out_masks = P.interpolate(out_masks.unsqueeze(1), (img_h, img_w),
+                                      mode="bilinear", align_corners=False).sigmoid()
+            state["masks_logits"] = out_masks
+            state["masks"] = out_masks > 0.5
+            state["boxes"] = boxes * scale_fct[None, :]
+            state["scores"] = out_probs
+            return state
+
+    return _Processor
+
+
 class OfficialSam3:
-    def __init__(self, mask_threshold: float = 0.5, dtype: str = "bfloat16"):
+    def __init__(self, mask_threshold: float = 0.5, dtype: str = "bfloat16",
+                 score_threshold: float = 0.5, empty_fallback: str = "top1"):
         try:
-            from sam3.model.sam3_image_processor import Sam3Processor
             from sam3.model_builder import build_sam3_image_model
         except ImportError as e:
             raise ImportError(
@@ -90,13 +146,9 @@ class OfficialSam3:
         self.mask_threshold = mask_threshold
         self.dtype = dtype
         model = build_sam3_image_model()
-        # empty_fallback=top1 을 위해 processor 내부 confidence 필터를 끈다 (최종 필터는 select_mask에서)
-        try:
-            self.processor = Sam3Processor(model, confidence_threshold=0.0)
-        except TypeError:
-            print("[warn] Sam3Processor가 confidence_threshold 인자를 받지 않습니다. "
-                  "processor 기본 필터를 통과한 instance만 받으므로 top1 fallback이 제한될 수 있습니다.")
-            self.processor = Sam3Processor(model)
+        # processor는 select_mask()가 쓸 후보(threshold 이상 + 최고점 1개)만 원본 크기로 키운다.
+        # 최종 선택 규칙은 select_mask() 한 곳에 그대로 있다.
+        self.processor = _official_processor_class()(model, score_threshold, empty_fallback)
 
     def predict(self, image: Image.Image, text: str):
         import torch
@@ -131,7 +183,8 @@ def build_sam3(scfg: dict):
     if b == "mock":
         return MockSam3()
     if b == "official":
-        return OfficialSam3(scfg.get("mask_threshold", 0.5), scfg.get("dtype", "bfloat16"))
+        return OfficialSam3(scfg.get("mask_threshold", 0.5), scfg.get("dtype", "bfloat16"),
+                            scfg.get("score_threshold", 0.5), scfg.get("empty_fallback", "top1"))
     if b == "hf":
         return HFSam3(scfg.get("model_id", "facebook/sam3"), scfg.get("mask_threshold", 0.5))
     raise ValueError(f"unknown sam3.backend: {b}")
