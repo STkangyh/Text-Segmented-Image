@@ -162,6 +162,12 @@ from google.colab import drive; drive.mount('/content/drive')
   1. `python -m diffusion.sweep_threshold --split val` (기본 gIoU, 결과는 `val/results/`)
   2. `python -m diffusion.rethreshold --split test --from-val`
   3. `python -m eval.evaluate --split test --method C_val`
+- heatmap과 threshold 중 어디서 성능이 제한되는지 분석: `python -m diffusion.oracle_threshold --split val`
+  (GPU 불필요). global과 이미지별 oracle의 gIoU/cIoU, pointing accuracy, best threshold 분포를
+  `results/c_oracle_per_image.csv`, `results/c_oracle_summary.json`에 저장하며 `masks/`에는 쓰지 않는다.
+  global은 현재 split의 `c_threshold.json`(없으면 val 결과)을 사용하고, 둘 다 없으면 `--threshold 0.35`를 쓴다.
+  **oracle은 GT로 이미지별 threshold를 고른 grid 내 상한이며 방법 성능으로 보고하지 않는다.**
+  pointing은 빈 GT를 제외하고 ignore 최댓값은 실패로 따로 센다. test 분석을 threshold 선택에 쓰면 leakage다.
 - 어떤 backend를 썼는지는 `masks/C/_run.json`에 기록된다. 보고서에 명시할 것.
 
 ## 팀원3 — 평가 (GPU 불필요)

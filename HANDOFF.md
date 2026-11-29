@@ -10,6 +10,12 @@
 
 ## 기록
 
+### 2026-11-29 · codex/c-oracle · Codex 작성, Claude 리뷰 · C oracle 분석
+- 한 일: `python -m diffusion.oracle_threshold --split val`. 저장된 heatmap으로 global threshold(val `c_threshold.json`) 대비 이미지별 oracle threshold의 gIoU/cIoU 상한, pointing accuracy(최댓값 픽셀이 GT 안인지, 빈 GT 제외), best threshold 분포를 `results/c_oracle_per_image.csv`, `c_oracle_summary.json`에 저장. `masks/`에는 쓰지 않고 JSON에 oracle 표시.
+- 확인한 것: pytest 65 passed, 1 skipped. 리뷰에서 동점 규칙, 빈 GT·누락 처리, provenance 대조를 확인.
+- 확인 못 한 것: 서버 val 200장 실제 수치.
+- 남은 일: 서버에서 실행해 C가 "위치를 못 찾는지"와 "범위를 못 맞추는지" 판단.
+
 ### 2026-11-29 · codex/visualize-available · Codex · 정성 분석 후보의 mask 확인
 - 한 일: `eval.visualize`의 모든 선택 방식에서 표시할 방법과 비교에 필요한 방법의 mask가 모두 있는 이미지만 후보로 삼는다. 제외 수와 후보 수를 출력하고, 후보가 없으면 경로·split·method 확인 경고를 출력하며 그림을 만들지 않는다. mask 누락 제목을 `(mask 없음)`으로 명확히 했다. heatmap과 noun phrase 누락은 후보 조건에 넣지 않았다.
 - 확인한 것: 부분 mask 데이터의 random/worst/best, 후보 0장, 비교 방법 mask 조건, heatmap·noun phrase 누락 경고를 테스트했다. `python -m pytest -q -p no:cacheprovider` 통과. `git diff --check` 통과.
