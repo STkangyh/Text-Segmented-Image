@@ -93,3 +93,17 @@ def test_resume_refuses_changed_settings(tmp_path):
     with pytest.raises(RuntimeError):
         prepare_run_meta(tmp_path, {"method": "C", "backend": "hook", "settings": {"threshold": 0.4}})
     prepare_run_meta(tmp_path, {"method": "C", "backend": "hook", "settings": {"threshold": 0.4}}, force=True)
+
+
+def test_sam3_autocast_dtype():
+    import contextlib
+
+    import pytest
+    torch = pytest.importorskip("torch")
+    from sam3_seg.backends import _autocast
+    ctx = _autocast("float32")
+    assert isinstance(ctx, contextlib.nullcontext)
+    if not torch.cuda.is_available():
+        assert isinstance(_autocast("bfloat16"), contextlib.nullcontext)
+    with pytest.raises(ValueError):
+        _autocast("int8")

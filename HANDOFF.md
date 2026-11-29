@@ -10,6 +10,12 @@
 
 ## 기록
 
+### 2026-11-29 · claude/sam3-autocast · Claude · SAM 3 official backend dtype 오류
+- 한 일: 서버 smoke_member1에서 SAM 3 A·B가 5장 모두 `RuntimeError: mat1 and mat2 must have the same dtype, but got BFloat16 and Float`로 실패했다(`set_image` → ViT `fc2`). official backend의 `set_image`/`set_text_prompt`를 공식 예제처럼 `torch.autocast("cuda", dtype=bfloat16)` 안에서 돌리도록 고쳤다. dtype은 `sam3.dtype`(기본 bfloat16)으로 바꿀 수 있고, official backend일 때 `_run.json` settings에 기록된다(A·B 같은 값).
+- 확인한 것: Mac에서 pytest 49 passed, 1 skipped. CPU에서는 autocast 없이 도는 것, 잘못된 dtype이면 에러 나는 것.
+- 확인 못 한 것: 서버 GPU에서 smoke_member1 재실행.
+- 남은 일: 서버에서 `bash scripts/smoke_member1.sh` 다시 돌려 A·B mask 5장이 나오는지 확인. `configs/default.yaml`에 `sam3.dtype` 키를 추가했다(공통 폴더).
+
 ### 2026-11-28 · codex/threshold-sweep · Codex · 방법 C의 val threshold 선택
 
 - `diffusion.sweep_threshold`가 val heatmap을 한 번씩 읽고 gIoU·cIoU(%)를 비교해 CSV, 곡선 PNG, 선택값과 출처를 담은 `c_threshold.json`을 저장한다. 기본 후보는 0.05 간격의 숫자 19개와 Otsu다. 숫자와 Otsu의 점수가 모두 같으면 숫자를 우선한다.

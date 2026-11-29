@@ -64,8 +64,21 @@ class MockSam3:
         return m[None], np.array([0.9], np.float32)
 
 
+def _autocast(dtype_name: str):
+    """official sam3는 일부 weight가 bf16이라 CUDA autocast 안에서 돌려야 한다 (공식 예제와 같음).
+    CUDA가 없거나 float32면 autocast 없이 돈다."""
+    import contextlib
+
+    import torch
+    if dtype_name not in ("bfloat16", "float16", "float32"):
+        raise ValueError(f"sam3.dtype은 bfloat16 | float16 | float32 중 하나여야 합니다: {dtype_name}")
+    if dtype_name == "float32" or not torch.cuda.is_available():
+        return contextlib.nullcontext()
+    return torch.autocast("cuda", dtype=getattr(torch, dtype_name))
+
+
 class OfficialSam3:
-    def __init__(self, mask_threshold: float = 0.5):
+    def __init__(self, mask_threshold: float = 0.5, dtype: str = "bfloat16"):
         try:
             from sam3.model.sam3_image_processor import Sam3Processor
             from sam3.model_builder import build_sam3_image_model
@@ -75,6 +88,7 @@ class OfficialSam3:
                 "&& pip install -e sam3` 후 다시 실행하거나 --set sam3.backend=hf 를 쓰세요.") from e
         self.model_id = "facebookresearch/sam3"
         self.mask_threshold = mask_threshold
+        self.dtype = dtype
         model = build_sam3_image_model()
         # empty_fallback=top1 을 위해 processor 내부 confidence 필터를 끈다 (최종 필터는 select_mask에서)
         try:
@@ -86,7 +100,7 @@ class OfficialSam3:
 
     def predict(self, image: Image.Image, text: str):
         import torch
-        with torch.inference_mode():
+        with torch.inference_mode(), _autocast(self.dtype):
             state = self.processor.set_image(image)
             out = self.processor.set_text_prompt(state=state, prompt=text)
         return _normalize_masks(out["masks"], out["scores"], (image.height, image.width), self.mask_threshold)
@@ -117,7 +131,7 @@ def build_sam3(scfg: dict):
     if b == "mock":
         return MockSam3()
     if b == "official":
-        return OfficialSam3(scfg.get("mask_threshold", 0.5))
+        return OfficialSam3(scfg.get("mask_threshold", 0.5), scfg.get("dtype", "bfloat16"))
     if b == "hf":
         return HFSam3(scfg.get("model_id", "facebook/sam3"), scfg.get("mask_threshold", 0.5))
     raise ValueError(f"unknown sam3.backend: {b}")

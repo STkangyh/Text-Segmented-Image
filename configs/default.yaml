@@ -29,6 +29,7 @@ sam3:                   # (A)(B)
   combine: union        # union | top1
   empty_fallback: top1  # threshold를 넘는 instance가 없을 때: top1(최고점 1개 사용) | empty(빈 mask)
   mask_threshold: 0.5
+  dtype: bfloat16       # official backend의 CUDA autocast dtype (bfloat16 | float16 | float32). 공식 예제는 bfloat16
 
 diffusion:              # (C)
   backend: daam         # daam | hook(직접 cross-attention hook) | mock

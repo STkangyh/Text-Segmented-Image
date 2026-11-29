@@ -29,6 +29,8 @@ def main():
             "query_index": cfg["data"]["query_index"],
             "settings": {k: scfg[k] for k in ("score_threshold", "combine", "empty_fallback", "mask_threshold")},
             "versions": package_versions(["torch", "transformers", "sam3"])}
+    if scfg["backend"] == "official":
+        meta["settings"]["dtype"] = scfg.get("dtype", "bfloat16")   # A와 B가 같은 autocast dtype인지 기록
     if args.method == "B":
         rw = load_rewrites(cfg["paths"]["rewrites"])
         missing = [s.image_id for s in samples if s.image_id not in rw["items"]]
