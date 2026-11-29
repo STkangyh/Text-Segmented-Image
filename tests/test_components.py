@@ -117,15 +117,21 @@ def test_sam3_candidate_keep_matches_select_mask():
     from sam3_seg.backends import candidate_keep, select_mask
     rng = np.random.default_rng(0)
     hw = (6, 7)
-    for probs_np in (rng.uniform(0, 1, 20), rng.uniform(0, 0.4, 20), np.zeros(0)):
+    cases = [rng.uniform(0, 1, 20), rng.uniform(0, 0.4, 20), np.zeros(0), np.zeros(5),
+             np.array([0.0, 0.5, 0.3, 0.5, 0.0]),      # threshold 경계와 동점
+             np.array([0.0, 0.2, 0.2, 0.1])]           # threshold 미만 동점 → top1 fallback
+    for probs_np in cases:
+        probs_np = probs_np.astype(np.float32)
         masks = rng.uniform(size=(len(probs_np), *hw)) > 0.5
-        probs = torch.tensor(probs_np, dtype=torch.float32)[None]      # 공식 head 출력처럼 (1, Q)
-        for combine in ("union", "top1"):
-            for fallback in ("top1", "empty"):
-                keep = candidate_keep(probs, 0.5, fallback)[0].numpy()
-                full = select_mask(masks, probs_np.astype(np.float32), hw, 0.5, combine, fallback)
-                sub = select_mask(masks[keep], probs_np[keep].astype(np.float32), hw, 0.5, combine, fallback)
-                assert np.array_equal(full, sub)
+        probs = torch.tensor(probs_np)[None]      # 공식 head 출력처럼 (1, Q)
+        old = probs_np > 0                         # 이전: processor가 score > 0 만 넘김
+        for thr in (0.5, 0.0):
+            for combine in ("union", "top1"):
+                for fallback in ("top1", "empty"):
+                    keep = candidate_keep(probs, thr, fallback)[0].numpy()
+                    ref = select_mask(masks[old], probs_np[old], hw, thr, combine, fallback)
+                    sub = select_mask(masks[keep], probs_np[keep], hw, thr, combine, fallback)
+                    assert np.array_equal(ref, sub), (probs_np, thr, combine, fallback)
 
 
 def test_to_numpy_keeps_bool():

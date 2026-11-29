@@ -30,10 +30,11 @@ def candidate_keep(probs, score_threshold: float, empty_fallback: str):
     그 외 instance까지 원본 해상도로 키우면 큰 이미지에서 GPU 메모리가 모자란다
     (query 약 200개 × 원본 H×W float). 결과 mask는 모든 instance를 키웠을 때와 같다.
     """
-    keep = probs >= score_threshold
-    if empty_fallback == "top1" and probs.numel() > 0:
+    valid = probs > 0          # 이전 설정(공식 processor, confidence_threshold=0.0)과 같은 후보 범위
+    keep = valid & (probs >= score_threshold)
+    if empty_fallback == "top1" and bool(valid.any()):
         flat = keep.reshape(-1)
-        flat[probs.reshape(-1).argmax()] = True
+        flat[probs.reshape(-1).argmax()] = True      # 최고점 > 0 이므로 valid 안에 있다. 동점이면 첫 번째
     return keep
 
 

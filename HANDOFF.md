@@ -12,9 +12,10 @@
 
 ### 2026-11-29 · claude/sam3-memory · Claude · SAM 3 큰 이미지 GPU 메모리 부족
 - 한 일: 서버 val 실행에서 A 6장, B 2장이 `NVML_SUCCESS == r INTERNAL ASSERT FAILED (CUDACachingAllocator.cpp)`로 실패했다. MIG에서 CUDA 메모리가 모자랄 때 나는 에러다. 원인은 processor의 `confidence_threshold=0.0` 때문에 query 약 200개를 전부 원본 해상도(float)로 upsample한 것이다. `_forward_grounding`을 바꿔 `select_mask()`가 실제로 쓰는 후보(score >= threshold + 최고점 1개)만 upsample한다. 최종 mask는 이전과 같다(test로 확인). bool mask를 float로 바꾸지 않게 `_to_numpy`도 고쳤다.
-- 확인한 것: Mac pytest 51 passed, 1 skipped. 후보를 줄여도 select_mask 결과가 같은 것(union/top1 × fallback top1/empty, 빈 입력).
-- 확인 못 한 것: 서버 GPU에서 실패한 8장 재실행. 공식 sam3 main의 `_forward_grounding`을 기준으로 옮겼다. 서버 traceback의 줄 번호(217)가 main과 같아서 같은 버전으로 보지만 `/opt/tsi/SAM3_REF`와 대조하지는 않았다.
-- 남은 일: 서버에서 `--overwrite` 없이 A·B를 다시 실행해 실패한 이미지만 채운다. 설정은 바뀌지 않았으므로 기존 194·198장은 다시 돌리지 않아도 된다.
+- 확인한 것: Mac pytest 51 passed, 1 skipped. 후보를 줄여도 이전(score > 0 후보 전부)과 select_mask 결과가 같은 것(threshold 0.5·0, union/top1 × fallback top1/empty, 빈 입력, 0점, 경계, 동점). override한 `_forward_grounding`은 Dockerfile의 고정 commit `31cb7e6`의 `sam3_image_processor.py`와 대조했다(main과 파일이 같음).
+- Codex 리뷰(read-only): threshold 0에서 0점 후보가 들어가는 차이를 지적 → `probs > 0` 조건을 넣어 이전과 같게 고쳤다.
+- 확인 못 한 것: 서버 GPU에서 실패한 8장 재실행. 원인이 OOM이라는 진단은 서버에서 실패 이미지가 새 코드로 성공하는지로 확인해야 한다(Codex 리뷰 지적: NVML assert만으로는 확정 못 함).
+- 남은 일: 서버에서 새 코드로 이미 성공한 이미지 일부를 다른 폴더(`--method-name A_check`)에 다시 만들어 기존 mask와 픽셀 단위로 같은지 확인한 뒤, `--overwrite` 없이 A·B를 다시 실행해 실패한 이미지만 채운다. 후보가 많은 큰 이미지에서는 여전히 메모리가 클 수 있다(후보별 upsample 후 바로 union하면 줄일 수 있음, 아직 안 함).
 
 ### 2026-11-29 · claude/sam3-autocast · Claude · SAM 3 official backend dtype 오류
 - 한 일: 서버 smoke_member1에서 SAM 3 A·B가 5장 모두 `RuntimeError: mat1 and mat2 must have the same dtype, but got BFloat16 and Float`로 실패했다(`set_image` → ViT `fc2`). official backend의 `set_image`/`set_text_prompt`를 공식 예제처럼 `torch.autocast("cuda", dtype=bfloat16)` 안에서 돌리도록 고쳤다. dtype은 `sam3.dtype`(기본 bfloat16)으로 바꿀 수 있고, official backend일 때 `_run.json` settings에 기록된다(A·B 같은 값).
