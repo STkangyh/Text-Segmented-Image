@@ -21,6 +21,25 @@ except ImportError:  # pragma: no cover
         return x
 
 
+def check_resume_meta(old: dict, meta: dict, out_path: Path, warn_missing: bool = True) -> list[str]:
+    """기존 핵심 설정은 유지하고, 추가 설정은 양쪽에 있을 때만 대조한다."""
+    critical = ("backend", "model_id", "prompt_version", "query_index", "quantization")
+    added = ("dtype", "max_pixels", "max_new_tokens", "model_revision")
+    missing = []
+    for key in (*critical, *added):
+        if key in added and (key not in old or key not in meta):
+            if key in meta or key in old:
+                missing.append(key)
+            continue
+        if old.get(key) != meta[key]:
+            raise RuntimeError(
+                f"{out_path} 는 {key}={old.get(key)!r} 로 만들어졌는데 지금 설정은 {meta[key]!r} 입니다. "
+                "다른 output_root를 쓰거나 --overwrite 로 새로 만드세요.")
+    if missing and warn_missing:
+        print(f"[경고] {out_path}: meta에 {', '.join(missing)} 없음 → 해당 설정 비교 생략")
+    return missing
+
+
 def main():
     ap = base_arg_parser(__doc__)
     ap.add_argument("--overwrite", action="store_true")
@@ -36,24 +55,35 @@ def main():
         "prompt_version": rcfg["prompt_version"],
         "split": cfg["data"]["split"],
         "query_index": cfg["data"]["query_index"],
-        "max_new_tokens": rcfg.get("max_new_tokens"),
+        "max_new_tokens": rcfg.get("max_new_tokens", 24),
+        "dtype": rcfg.get("dtype", "bfloat16"),
+        "max_pixels": rcfg.get("max_pixels"),
         "quantization": rcfg.get("quantization") if rcfg["backend"] != "mock" else None,
         "versions": package_versions(["torch", "transformers"]),
     }
     data = {"meta": meta, "items": {}}
-    if out_path.exists() and not args.overwrite:
+    resuming = out_path.exists() and not args.overwrite
+    missing_meta = []
+    if resuming:
         data = read_json(out_path)
         old = data.get("meta", {})
-        for k in ("backend", "model_id", "prompt_version", "query_index", "quantization"):
-            if old.get(k) != meta[k]:
-                raise RuntimeError(
-                    f"{out_path} 는 {k}={old.get(k)!r} 로 만들어졌는데 지금 설정은 {meta[k]!r} 입니다. "
-                    "다른 output_root를 쓰거나 --overwrite 로 새로 만드세요.")
+        missing_meta = check_resume_meta(old, meta, out_path, warn_missing=False)
 
     todo = [s for s in ds if s.image_id not in data["items"]]
     print(f"rewrite: total={len(ds)} done={len(ds) - len(todo)} todo={len(todo)} → {out_path}")
     if todo:
         rewriter = build_rewriter(rcfg)
+        revision = getattr(rewriter, "model_revision", None)
+        if revision is not None:
+            resolved = dict(meta, model_revision=revision)
+            # revision은 실제 checkpoint를 올린 뒤에만 알 수 있다.
+            if resuming:
+                missing_meta = check_resume_meta(old, resolved, out_path, warn_missing=False)
+            else:
+                data["meta"] = resolved
+        # 예전 파일에 없던 설정은 소급 기록하지 않는다 (기존 항목의 출처는 확인 불가).
+    if missing_meta:
+        print(f"[경고] {out_path}: meta에 {', '.join(missing_meta)} 없음 → 해당 설정 비교 생략")
     for s in tqdm(todo, desc="rewrite"):
         raw = rewriter(s.load_image(), s.query, rcfg["prompt_version"])
         np_ = clean_noun_phrase(raw)

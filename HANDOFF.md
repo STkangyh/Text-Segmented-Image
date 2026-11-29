@@ -10,6 +10,13 @@
 
 ## 기록
 
+### 2026-11-29 · codex/astra-fixes · Codex 작성, Claude 리뷰 · astra 점검에서 나온 코드 문제 5건
+- 한 일: (1) `eval.evaluate`·`eval.visualize`가 rewrites를 쓰는 방법(B, C*, backend daam/hook 등)의 `rewrites_digest`가 없으면 에러를 내고, 현재 split의 `rewrites.json` digest와도 대조한다. `--allow-digest-mismatch`는 지웠다(AGENTS.md 규칙 1). (2) `eval.pairs`에 없는 방법이 있으면 경고하고, README의 test 평가 예시를 A·B·C_val과 3 pair로 고쳤다. (3) rewrite resume이 `dtype`·`max_pixels`·`max_new_tokens`·`model_revision`을 대조한다. 예전 meta에 없는 키는 경고 한 줄 후 비교를 생략한다. (4) DAAM·hook의 단어별 성공·실패를 `heatmaps/<방법>/_words.jsonl`에 남긴다(새로 추론한 이미지만). (5) official SAM 3가 `sam3.mask_threshold`를 `masks_logits`(sigmoid 확률)에 적용한다. 0.5에서는 이전과 같다.
+- Claude 리뷰: digest는 기록(rewrite/sam3_seg/diffusion run, rethreshold가 C의 값을 복사)과 eval 재계산이 같은 `rewrites_digest()`를 쓰므로 서버 val의 B·C·C_val은 그대로 통과한다. A는 digest를 기록하지 않고 대상에서도 빠진다. 기존 meta의 `max_new_tokens`는 config 값(24)이 그대로 기록돼 있어 새 기본값과 같다. Ctrl+C로 멈춘 이미지가 `_words.jsonl`에 성공처럼 남던 점을 고쳤다(`BaseException`).
+- 확인한 것: pytest 105 passed, 1 skipped. mock으로 예전 meta 결과를 `--force` 없이 resume·평가하고 rewrites·mask·heatmap 바이트와 수정 시간이 그대로인 것.
+- 확인 못 한 것: 서버 val 결과로 실제 `eval.evaluate` 재실행, GPU에서 `_words.jsonl` 생성. gpt-6.1-sol 리뷰는 사용 한도로 못 함.
+- 남은 일: `--overwrite`로 다시 돌리면 `_words.jsonl`에 같은 이미지가 중복으로 쌓인다(append). 읽을 때 image_id별 마지막 줄을 쓴다.
+
 ### 2026-11-29 · codex/plot-font · Codex 작성, Claude 리뷰 · 그래프 한글 폰트 fallback
 - 한 일: `eval/plot_font.py`가 실제 한글 glyph가 있는 폰트를 찾고(cache), 없으면 그림 속 글자만 영어로 바꾼다(`plots.py` subset 라벨, `visualize.py`의 "(no mask)"). 콘솔 출력은 한국어 그대로.
 - 확인한 것: pytest 61 passed, 1 skipped. 한글 폰트가 없을 때 Glyph UserWarning이 나지 않는 테스트.

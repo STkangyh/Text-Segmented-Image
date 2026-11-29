@@ -41,6 +41,7 @@ class QwenRewriter:
         elif quantization:
             raise ValueError(f"rewrite.quantization 은 null 또는 '4bit' 입니다: {quantization!r}")
         self.model = ModelCls.from_pretrained(model_id, **load_kwargs).eval()
+        self.model_revision = getattr(self.model.config, "_commit_hash", None)
         self.torch = torch
 
     def __call__(self, image: Image.Image, query: str, prompt_version: str) -> str:

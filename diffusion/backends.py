@@ -12,6 +12,11 @@ from PIL import Image
 from diffusion.heatmap import aggregate, content_words, minmax, resize_heat, token_positions
 
 
+def word_report(phrase: str) -> dict:
+    """추론 결과와 분리한 단어별 진단 기록."""
+    return {"requested": content_words(phrase), "successful": [], "failed": []}
+
+
 def _device():
     import torch
     if torch.cuda.is_available():
@@ -25,6 +30,10 @@ class MockHeatmapper:
     model_id = "mock"
 
     def __call__(self, image: Image.Image, phrase: str) -> np.ndarray:
+        self.word_report = word_report(phrase)
+        # mock은 단어 attention을 계산하지 않는다.
+        self.word_report["failed"] = [{"word": w, "error": "mock: 단어 attention 없음"}
+                                      for w in self.word_report["requested"]]
         h, w = image.height, image.width
         yy, xx = np.mgrid[0:h, 0:w]
         g = np.exp(-(((yy - h / 2) / (h / 4)) ** 2 + ((xx - w / 2) / (w / 4)) ** 2))
@@ -56,6 +65,7 @@ class HookHeatmapper:
         print(f"[hook] cross-attention layer {n}개에 hook 설치, device={self.device}")
 
     def __call__(self, image: Image.Image, phrase: str) -> np.ndarray:
+        self.word_report = word_report(phrase)
         torch = self.torch
         S = int(self.cfg.get("image_size", 512))
         template = self.cfg.get("prompt_template", "{phrase}")
@@ -64,6 +74,9 @@ class HookHeatmapper:
         ids = self.tokenizer(template.format(phrase=phrase), padding="max_length", truncation=True,
                              max_length=self.tokenizer.model_max_length, return_tensors="pt").input_ids
         positions = token_positions(self.tokenizer, template, phrase, self.tokenizer.model_max_length)
+        self.word_report["failed"] = [
+            {"word": w, "error": "token 위치 없음 (truncation 또는 빈 token)"}
+            for w in self.word_report["requested"] if w not in positions]
         if not positions:
             raise ValueError(f"phrase {phrase!r} 에서 token을 찾지 못했습니다")
         gen = torch.Generator(device="cpu").manual_seed(int(self.cfg.get("seed", 0)))
@@ -80,13 +93,14 @@ class HookHeatmapper:
         if not maps_by_res:
             raise RuntimeError("저장된 attention이 없습니다 (resolutions 설정 확인)")
         word_maps = []
-        for _, pos in positions.items():
+        for word, pos in positions.items():
             per_res = []
             for r, m in maps_by_res.items():
                 wm = m[..., pos].sum(-1)[None, None]                     # (1,1,r,r)
                 wm = torch.nn.functional.interpolate(wm, size=(64, 64), mode="bilinear", align_corners=False)
                 per_res.append(minmax(wm[0, 0].cpu().numpy()))
             word_maps.append(np.mean(per_res, axis=0))
+            self.word_report["successful"].append(word)
         heat = aggregate(word_maps, self.cfg.get("aggregate_words", "mean"))
         return minmax(resize_heat(heat, (image.height, image.width)))
 
@@ -112,6 +126,7 @@ class DaamHeatmapper:
         self.pipe.set_progress_bar_config(disable=True)
 
     def __call__(self, image: Image.Image, phrase: str) -> np.ndarray:
+        self.word_report = word_report(phrase)
         torch = self.torch
         S = int(self.cfg.get("image_size", 512))
         prompt = self.cfg.get("prompt_template", "{phrase}").format(phrase=phrase)
@@ -124,20 +139,28 @@ class DaamHeatmapper:
                           num_inference_steps=int(self.cfg.get("daam_steps", 50)),
                           guidance_scale=float(self.cfg.get("daam_guidance", 7.5)), generator=gen)
                 global_map = tc.compute_global_heat_map()
-                for w in content_words(phrase):
-                    try:
-                        wm = global_map.compute_word_heat_map(w)
-                    except Exception as e:  # DAAM이 단어 token을 못 찾는 경우
-                        failed.append((w, repr(e)))
-                        continue
-                    hm = getattr(wm, "heatmap", None)
-                    if hm is None:
-                        hm = getattr(wm, "value")
-                    word_maps.append(hm.detach().float().cpu().numpy() if hasattr(hm, "detach") else np.asarray(hm))
+                word_maps, failed = self._word_maps(global_map)
         if not word_maps:
             raise RuntimeError(f"DAAM word heatmap 실패: {failed}")
         heat = aggregate([resize_heat(m, (64, 64)) for m in word_maps], self.cfg.get("aggregate_words", "mean"))
         return minmax(resize_heat(heat, (image.height, image.width)))
+
+    def _word_maps(self, global_map):
+        """기존 성공 단어의 순서·배열을 유지하며 실패 원인만 따로 모은다."""
+        word_maps, failed = [], []
+        for w in self.word_report["requested"]:
+            try:
+                wm = global_map.compute_word_heat_map(w)
+            except Exception as e:  # DAAM이 단어 token을 못 찾는 경우
+                failed.append((w, repr(e)))
+                self.word_report["failed"].append({"word": w, "error": repr(e)[:500]})
+                continue
+            hm = getattr(wm, "heatmap", None)
+            if hm is None:
+                hm = getattr(wm, "value")
+            word_maps.append(hm.detach().float().cpu().numpy() if hasattr(hm, "detach") else np.asarray(hm))
+            self.word_report["successful"].append(w)
+        return word_maps, failed
 
 
 def build_heatmapper(dcfg: dict):

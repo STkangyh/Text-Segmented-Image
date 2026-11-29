@@ -5,6 +5,7 @@ python -m diffusion.run --split val --set diffusion.backend=hook      # DAAM이 
 """
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from common.config import base_arg_parser, config_from_args, mask_dir
@@ -12,13 +13,33 @@ from common.mask_io import save_heatmap
 from common.runmeta import load_rewrites, package_versions, prepare_run_meta, rewrites_digest
 from common.runner import run_per_image
 from data.reasonseg import dataset_from_config
-from diffusion.backends import build_heatmapper
+from diffusion.backends import build_heatmapper, word_report
 from diffusion.heatmap import binarize
 
 # 결과에 영향을 주는 설정 (바뀌면 resume 거부). save_heatmap 은 결과와 무관하므로 제외.
 SETTING_KEYS_COMMON = ["model_id", "prompt_template", "image_size", "seed", "aggregate_words", "threshold"]
 SETTING_KEYS = {"hook": ["timesteps", "resolutions", "dtype"],
                 "daam": ["daam_strength", "daam_steps", "daam_guidance", "dtype"], "mock": []}
+
+
+def predict_with_word_log(heatmapper, image, phrase: str, image_id: str, heat_dir: Path):
+    """성공·실패한 추론만 기록한다. resume으로 건너뛴 기존 이미지는 재추론하지 않는다."""
+    heatmapper.word_report = word_report(phrase)
+    error = None
+    try:
+        return heatmapper(image, phrase)
+    except BaseException as e:  # Ctrl+C로 멈춘 이미지도 성공처럼 기록되지 않게 한다
+        error = repr(e)[:500]
+        raise
+    finally:
+        report = heatmapper.word_report
+        if error is not None:
+            recorded = set(report["successful"]) | {v["word"] for v in report["failed"]}
+            report["failed"].extend({"word": w, "error": error} for w in report["requested"]
+                                    if w not in recorded)
+        heat_dir.mkdir(parents=True, exist_ok=True)
+        with (heat_dir / "_words.jsonl").open("a", encoding="utf-8") as stream:
+            stream.write(json.dumps(dict(image_id=image_id, **report, error=error), ensure_ascii=False) + "\n")
 
 
 def main():
@@ -55,7 +76,7 @@ def main():
     heatmapper = build_heatmapper(dcfg)
 
     def predict(s):
-        heat = heatmapper(s.load_image(), phrase[s.image_id])
+        heat = predict_with_word_log(heatmapper, s.load_image(), phrase[s.image_id], s.image_id, heat_dir)
         if dcfg.get("save_heatmap", True):
             save_heatmap(heat_dir / f"{s.image_id}.png", heat)
         return binarize(heat, dcfg.get("threshold", "otsu"))

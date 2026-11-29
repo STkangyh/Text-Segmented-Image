@@ -1,5 +1,6 @@
 """toy 데이터와 mock mask로 정성 분석 CLI를 검증한다."""
 import json
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -7,9 +8,18 @@ from PIL import Image
 
 from common.config import load_config, mask_dir
 from common.mask_io import save_heatmap, save_mask
+from common.runmeta import atomic_write_json, read_json, rewrites_digest
 from data.reasonseg import dataset_from_config
 from eval.visualize import select
 from tests.conftest import run_module
+
+
+def _write_run_meta(cfg, methods=("B", "C")):
+    """정성 선택 테스트용 mask에도 유효한 provenance를 붙인다."""
+    rw = Path(cfg["paths"]["rewrites"])
+    digest = rewrites_digest(read_json(rw)) if rw.exists() else "toy-digest"
+    for method in methods:
+        atomic_write_json(mask_dir(cfg, method) / "_run.json", {"rewrites_digest": digest})
 
 
 @pytest.mark.parametrize("pick,expected", [
@@ -31,6 +41,7 @@ def test_partial_masks_limit_candidates(toy_root, tmp_path, pick):
     for sample in samples[:2]:
         for method in ("B", "C"):
             save_mask(mask_dir(cfg, method) / f"{sample.image_id}.png", sample.load_gt() == 1)
+    _write_run_meta(cfg)
     proc = run_module("eval.visualize", "--set", f"paths.data_root={toy_root}",
                       "--output-root", str(tmp_path), "--pick", pick, "--k", "6",
                       "--method", "B", "--method", "C")
@@ -45,6 +56,7 @@ def test_no_complete_masks_creates_no_figure(toy_root, tmp_path):
     cfg = load_config(overrides=[f"paths.data_root={toy_root}", f"paths.output_root={tmp_path}"])
     sample = next(iter(dataset_from_config(cfg)))
     save_mask(mask_dir(cfg, "B") / f"{sample.image_id}.png", sample.load_gt() == 1)
+    _write_run_meta(cfg)
     proc = run_module("eval.visualize", "--set", f"paths.data_root={toy_root}",
                       "--output-root", str(tmp_path), "--pick", "random", "--k", "5",
                       "--method", "B", "--method", "C")
@@ -72,6 +84,7 @@ def test_visualize_cli(toy_root, tmp_path, with_csv):
     if with_csv:
         (out / "per_image.csv").write_text("\n".join(rows))
         save_heatmap(split / "heatmaps/C/toy_000.png", samples[0].load_gt() == 1)
+    _write_run_meta(cfg)
     proc = run_module("eval.visualize", "--set", f"paths.data_root={toy_root}", "--output-root",
                       str(tmp_path), "--type", "location", "--pick", "b_gt_c", "--k", "3",
                       "--method", "B", "--method", "C")
@@ -104,6 +117,7 @@ def test_custom_methods_and_overwrite(toy_root, tmp_path):
     write_scores(0.9)
     args = ("--set", f"paths.data_root={toy_root}", "--output-root", str(tmp_path),
             "--method", "B", "--method", "C_t040", "--compare", *methods)
+    _write_run_meta(cfg, methods)
     proc = run_module("eval.visualize", *args, "--pick", "b_gt_c")
     for method in methods:
         assert proc.stdout.count(f"masks/{method} 없음 {len(samples) - 2}장") == 1
