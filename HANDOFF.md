@@ -10,6 +10,12 @@
 
 ## 기록
 
+### 2026-11-29 · codex/visualize-available · Codex · 정성 분석 후보의 mask 확인
+- 한 일: `eval.visualize`의 모든 선택 방식에서 표시할 방법과 비교에 필요한 방법의 mask가 모두 있는 이미지만 후보로 삼는다. 제외 수와 후보 수를 출력하고, 후보가 없으면 경로·split·method 확인 경고를 출력하며 그림을 만들지 않는다. mask 누락 제목을 `(mask 없음)`으로 명확히 했다. heatmap과 noun phrase 누락은 후보 조건에 넣지 않았다.
+- 확인한 것: 부분 mask 데이터의 random/worst/best, 후보 0장, 비교 방법 mask 조건, heatmap·noun phrase 누락 경고를 테스트했다. `python -m pytest -q -p no:cacheprovider` 통과. `git diff --check` 통과.
+- 확인 못 한 것: 서버의 실제 `outputs_smoke` 시각화와 GPU 실행.
+- 남은 일: Claude가 working tree 변경을 리뷰하고 commit한다. 요청에 따라 Codex는 commit하지 않았다.
+
 ### 2026-11-29 · claude/sam3-memory · Claude · SAM 3 큰 이미지 GPU 메모리 부족
 - 한 일: 서버 val 실행에서 A 6장, B 2장이 `NVML_SUCCESS == r INTERNAL ASSERT FAILED (CUDACachingAllocator.cpp)`로 실패했다. MIG에서 CUDA 메모리가 모자랄 때 나는 에러다. 원인은 processor의 `confidence_threshold=0.0` 때문에 query 약 200개를 전부 원본 해상도(float)로 upsample한 것이다. `_forward_grounding`을 바꿔 `select_mask()`가 실제로 쓰는 후보(score >= threshold + 최고점 1개)만 upsample한다. 최종 mask는 이전과 같다(test로 확인). bool mask를 float로 바꾸지 않게 `_to_numpy`도 고쳤다.
 - 확인한 것: Mac pytest 51 passed, 1 skipped. 후보를 줄여도 이전(score > 0 후보 전부)과 select_mask 결과가 같은 것(threshold 0.5·0, union/top1 × fallback top1/empty, 빈 입력, 0점, 경계, 동점). override한 `_forward_grounding`은 Dockerfile의 고정 commit `31cb7e6`의 `sam3_image_processor.py`와 대조했다(main과 파일이 같음).

@@ -19,8 +19,39 @@ from tests.conftest import run_module
 def test_selection(pick, expected):
     scores = {"a": dict(A=0, B=0, C=0), "b": dict(B=1, C=0.4), "c": dict(B=0, C=1),
               "d": {}}
-    assert select(scores, pick, 2, 7) == expected
-    assert select(scores, "random", 8, 7) == select(dict(reversed(scores.items())), "random", 8, 7)
+    assert select(scores, pick, 2, 7, ("B", "C")) == expected
+    assert select(scores, "random", 8, 7, ("B", "C")) == select(
+        dict(reversed(scores.items())), "random", 8, 7, ("B", "C"))
+
+
+@pytest.mark.parametrize("pick", ["random", "worst", "best"])
+def test_partial_masks_limit_candidates(toy_root, tmp_path, pick):
+    cfg = load_config(overrides=[f"paths.data_root={toy_root}", f"paths.output_root={tmp_path}"])
+    samples = list(dataset_from_config(cfg))
+    for sample in samples[:2]:
+        for method in ("B", "C"):
+            save_mask(mask_dir(cfg, method) / f"{sample.image_id}.png", sample.load_gt() == 1)
+    proc = run_module("eval.visualize", "--set", f"paths.data_root={toy_root}",
+                      "--output-root", str(tmp_path), "--pick", pick, "--k", "6",
+                      "--method", "B", "--method", "C")
+    figures = tmp_path / "val/results/figures/qualitative" / pick
+    assert {p.stem for p in figures.glob("*.png")} == {s.image_id for s in samples[:2]}
+    assert f"이미지 {len(samples) - 2}장은 후보에서 제외 (후보 2장)" in proc.stdout
+    assert "[경고] heatmaps/C 없음 2장" in proc.stdout
+    assert "[경고] noun phrase 없음 2장" in proc.stdout
+
+
+def test_no_complete_masks_creates_no_figure(toy_root, tmp_path):
+    cfg = load_config(overrides=[f"paths.data_root={toy_root}", f"paths.output_root={tmp_path}"])
+    sample = next(iter(dataset_from_config(cfg)))
+    save_mask(mask_dir(cfg, "B") / f"{sample.image_id}.png", sample.load_gt() == 1)
+    proc = run_module("eval.visualize", "--set", f"paths.data_root={toy_root}",
+                      "--output-root", str(tmp_path), "--pick", "random", "--k", "5",
+                      "--method", "B", "--method", "C")
+    assert "(후보 0장)" in proc.stdout
+    assert "[경고] 선택한 방법(B, C)의 mask가 모두 있는 이미지가 없습니다." in proc.stdout
+    assert "--output-root/--split/--method를 확인하세요" in proc.stdout
+    assert not list((tmp_path / "val/results/figures").rglob("*.png"))
 
 
 @pytest.mark.parametrize("with_csv", [False, True])
@@ -42,10 +73,11 @@ def test_visualize_cli(toy_root, tmp_path, with_csv):
         (out / "per_image.csv").write_text("\n".join(rows))
         save_heatmap(split / "heatmaps/C/toy_000.png", samples[0].load_gt() == 1)
     proc = run_module("eval.visualize", "--set", f"paths.data_root={toy_root}", "--output-root",
-                      str(tmp_path), "--type", "location", "--pick", "b_gt_c", "--k", "3")
+                      str(tmp_path), "--type", "location", "--pick", "b_gt_c", "--k", "3",
+                      "--method", "B", "--method", "C")
     figures = list((out / "figures/qualitative/b_gt_c_location").glob("*.png"))
     assert [p.stem for p in figures] == ["toy_000"]
-    assert proc.stdout.count("[경고] masks/A 없음 1장") == 1
+    assert "이미지 0장은 후보에서 제외 (후보 1장)" in proc.stdout
     with Image.open(figures[0]) as im:
         assert im.format == "PNG" and im.width > 3 * im.height
         rgb = np.asarray(im.convert("RGB"))
@@ -96,3 +128,10 @@ def test_all_fail_requires_each_selected_method():
               "missing": {"A": 0, "B": 0, "C": 0},
               "boundary": {"B": 0.5, "C_t040": 0}}
     assert select(scores, "all_fail", 3, 7, ("B", "C_t040")) == ["both"]
+
+
+def test_compare_requires_masks_for_display_and_compare():
+    scores = {"only_compare": {"B": 0.9, "C": 0.1},
+              "only_display": {"A": 0.9, "B": 0.8},
+              "complete": {"A": 0.7, "B": 0.8, "C": 0.1}}
+    assert select(scores, "b_gt_c", 3, 7, ("A",), ("B", "C")) == ["complete"]
