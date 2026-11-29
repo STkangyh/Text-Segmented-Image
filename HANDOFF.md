@@ -10,6 +10,30 @@
 
 ## 기록
 
+### 2026-11-29 · claude/handoff-1129 · Claude · 서버 val 실행 결과와 현재 상태 (오늘 전체 정리)
+- 한 일 (서버, 사람이 실행):
+  - Astrago 서버 구축: `gpu_check` 전부 OK, `first_setup` 완료(데이터 val·test, pytest, daam·hook venv). SAM 3 gated model 허용 받음.
+  - val 200장 전 과정: rewrite(Qwen2.5-VL-7B, prompt v1) → SAM 3 A·B → DAAM C → `sweep_threshold`로 0.35 선택 → `rethreshold --from-val`로 `C_val` → 평가. 중간에 SAM 3 dtype 오류와 큰 이미지 OOM을 고쳤다(위 claude/sam3-autocast, claude/sam3-memory). 실패분만 다시 채워 failed 0.
+  - `diffusion.oracle_threshold`로 C oracle·pointing 분석. 중앙·무작위 픽셀 기준선은 서버에서 따로 계산.
+  - main `75a7b82`(astra-fixes merge 후)로 val을 다시 평가해 숫자가 그대로인 것 확인. 결과 표는 `outputs/val/results_1129/`에 복사해 두었다.
+- 확인한 것 (서버 출력, val 200장, 누락 0, 괄호는 bootstrap 95% CI):
+  - gIoU / cIoU: A 38.0 [32.8, 43.8] / 19.4 [13.9, 27.4], B 65.9 [60.8, 70.8] / 55.1 [46.0, 65.3], C_val(threshold 0.35) 23.3 [20.3, 26.4] / 20.2 [15.7, 25.5].
+  - paired 차이 gIoU / cIoU: B−A +27.9 [20.5, 34.9] / +35.7 [23.2, 48.1], C_val−B −42.6 [−47.4, −37.5] / −34.9 [−45.6, −24.8], C_val−A −14.7 [−20.2, −9.5] / +0.9 [−6.1, 5.7](CI가 0 포함).
+  - query 길이별 gIoU: short(n=87) A 45.9, B 62.7, C_val 18.5 / long(n=113) A 31.9, B 68.3, C_val 27.0. long에서 C_val−A −4.9 [−10.9, 0.6]는 CI가 0 포함.
+  - GT 면적 비율 3분위 IoU(small/mid/large): A 26.9/42.8/44.4, B 63.2/63.4/71.1. 빈 GT 4장(small에 포함), union=0 사례 0.
+  - B·C·C_val의 rewrites digest 일치(val 앞자리 `4ba3488cfdab`).
+  - C threshold sweep: 0.35 → 23.3, 0.40 → 23.2, Otsu 22.8(곡선이 완만).
+  - C oracle(이미지별로 후보 20개 중 최적 threshold): gIoU 33.2(상한), 이때 cIoU 28.5. pointing(heatmap 최댓값이 GT 안, 빈 GT 제외 n=196) 39.3%, 중앙 픽셀 19.4%, 무작위 픽셀 13.6%.
+  - 서버를 끄기 전에 A·B·C·C_val mask와 heatmaps/C가 각각 200장, `rewrites.json`, `results/`가 `/data/reasonseg` 아래에 있는 것을 확인하고 워크로드를 껐다.
+- 확인 못 한 것: test split 전체, 유형 라벨(`labels.csv`), hook backend ablation, GPU에서 새 `_words.jsonl` 생성. 위치 실패와 범위 실패 중 어느 쪽이 C의 IoU를 더 깎는지는 pointing만으로 판단할 수 없다.
+- 팀 공유 문서: Claude Docs "ReasonSeg 팀 프로젝트 진행 공유 (11/29)"에 위 결과와 해석, 서버 사용법, 다음 할 일을 정리했다. astra(gpt-6.2-astra) 검수를 반영했다. 문서는 작성자만 볼 수 있어 공유는 사람이 한다.
+- 남은 일 (test 전):
+  - 모두: 비교 대상(A·B·C_val), 핵심 비교(C_val − B), 주 지표(gIoU), 볼 subset을 test 결과를 보기 전에 정한다. test에 쓸 commit을 고정하고 서버에서 `git rev-parse HEAD`를 기록한다.
+  - 팀원3: `python -m eval.label_queries --split val`로 유형 라벨 기준을 정한다. test 라벨은 예측과 IoU를 보지 않고 매긴다. long−short 차이를 주장하려면 subset 차이 자체의 CI를 계산한다.
+  - 팀원2: peak가 대상 밖인 사례를 phrase별로 묶어 실패 유형을 본다. GPU ablation은 가설 하나만 한다.
+  - 팀원1: test rewrite를 한 번에 끝내고 고정한 뒤 A·B를 돌린다. 다시 돌린 이미지는 ID를 기록한다.
+  - 서버를 다시 켜면 tmux 세션을 새로 만들고, 팀원2 창에서는 `use_env daam`을 먼저 실행한다.
+
 ### 2026-11-29 · codex/astra-fixes · Codex 작성, Claude 리뷰 · astra 점검에서 나온 코드 문제 5건
 - 한 일: (1) `eval.evaluate`·`eval.visualize`가 rewrites를 쓰는 방법(B, C*, backend daam/hook 등)의 `rewrites_digest`가 없으면 에러를 내고, 현재 split의 `rewrites.json` digest와도 대조한다. `--allow-digest-mismatch`는 지웠다(AGENTS.md 규칙 1). (2) `eval.pairs`에 없는 방법이 있으면 경고하고, README의 test 평가 예시를 A·B·C_val과 3 pair로 고쳤다. (3) rewrite resume이 `dtype`·`max_pixels`·`max_new_tokens`·`model_revision`을 대조한다. 예전 meta에 없는 키는 경고 한 줄 후 비교를 생략한다. (4) DAAM·hook의 단어별 성공·실패를 `heatmaps/<방법>/_words.jsonl`에 남긴다(새로 추론한 이미지만). (5) official SAM 3가 `sam3.mask_threshold`를 `masks_logits`(sigmoid 확률)에 적용한다. 0.5에서는 이전과 같다.
 - Claude 리뷰: digest는 기록(rewrite/sam3_seg/diffusion run, rethreshold가 C의 값을 복사)과 eval 재계산이 같은 `rewrites_digest()`를 쓰므로 서버 val의 B·C·C_val은 그대로 통과한다. A는 digest를 기록하지 않고 대상에서도 빠진다. 기존 meta의 `max_new_tokens`는 config 값(24)이 그대로 기록돼 있어 새 기본값과 같다. Ctrl+C로 멈춘 이미지가 `_words.jsonl`에 성공처럼 남던 점을 고쳤다(`BaseException`).
