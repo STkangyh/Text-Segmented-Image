@@ -23,6 +23,7 @@ from common.runmeta import load_rewrites
 from data.reasonseg import dataset_from_config
 from eval.evaluate import check_rewrites_consistency, load_run_meta
 from eval.metrics import IGNORE, intersect_union, per_image_iou
+from eval.plot_font import apply_figure_font, korean_font_path
 
 METHODS = ("A", "B", "C")
 PICKS = ("worst", "best", "b_gt_c", "c_gt_b", "all_fail", "random")
@@ -68,6 +69,7 @@ def select(scores, pick, k, seed, methods=METHODS, compare=("B", "C")):
 
 
 def draw(sample, paths, scores, phrase, heat_path, destination, methods):
+    missing_mask = "mask 없음" if korean_font_path() is not None else "no mask"
     image = np.asarray(sample.load_image())
     gt = sample.load_gt()
     columns = len(methods) + 3
@@ -84,7 +86,7 @@ def draw(sample, paths, scores, phrase, heat_path, destination, methods):
     axes[1].imshow(overlay)
     foreground = gt == 1
     for method, ax in zip(methods, axes[2:-1]):
-        ax.set_title(f"{method}   IoU {scores[method]:.3f}" if method in paths else f"{method} (mask 없음)")
+        ax.set_title(f"{method}   IoU {scores[method]:.3f}" if method in paths else f"{method} ({missing_mask})")
         overlay = image.copy()
         if method in paths:
             mask = load_mask(paths[method])
@@ -102,6 +104,7 @@ def draw(sample, paths, scores, phrase, heat_path, destination, methods):
              + "\n" + textwrap.fill(f"Noun phrase: {phrase}", 115))
     fig.set_figheight(3.2 + 0.27 * len(title.splitlines()))
     fig.suptitle(title)
+    apply_figure_font(fig)
     with NamedTemporaryFile(dir=destination.parent, suffix=".png", delete=False) as stream:
         temporary = Path(stream.name)
     try:

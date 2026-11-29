@@ -10,6 +10,12 @@
 
 ## 기록
 
+### 2026-11-29 · codex/plot-font · Codex 작성, Claude 리뷰 · 그래프 한글 폰트 fallback
+- 한 일: `eval/plot_font.py`가 실제 한글 glyph가 있는 폰트를 찾고(cache), 없으면 그림 속 글자만 영어로 바꾼다(`plots.py` subset 라벨, `visualize.py`의 "(no mask)"). 콘솔 출력은 한국어 그대로.
+- 확인한 것: pytest 61 passed, 1 skipped. 한글 폰트가 없을 때 Glyph UserWarning이 나지 않는 테스트.
+- 확인 못 한 것: Astrago 서버에서 실제 그림.
+- 남은 일: 한글 라벨을 서버 그림에서도 쓰려면 이미지에 `fonts-noto-cjk` 등을 넣어야 함(재빌드 필요, 사람이 결정).
+
 ### 2026-11-29 · codex/visualize-available · Codex · 정성 분석 후보의 mask 확인
 - 한 일: `eval.visualize`의 모든 선택 방식에서 표시할 방법과 비교에 필요한 방법의 mask가 모두 있는 이미지만 후보로 삼는다. 제외 수와 후보 수를 출력하고, 후보가 없으면 경로·split·method 확인 경고를 출력하며 그림을 만들지 않는다. mask 누락 제목을 `(mask 없음)`으로 명확히 했다. heatmap과 noun phrase 누락은 후보 조건에 넣지 않았다.
 - 확인한 것: 부분 mask 데이터의 random/worst/best, 후보 0장, 비교 방법 mask 조건, heatmap·noun phrase 누락 경고를 테스트했다. `python -m pytest -q -p no:cacheprovider` 통과. `git diff --check` 통과.
