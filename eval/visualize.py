@@ -121,7 +121,7 @@ def visualize(cfg, pick, k, query_type=None, methods=METHODS, compare=("B", "C")
     scoring = methods
     if pick in ("b_gt_c", "c_gt_b"):
         scoring = tuple(dict.fromkeys((*methods, *compare)))
-    check_rewrites_consistency(load_run_meta(cfg, list(dict.fromkeys((*METHODS, *scoring)))))
+    check_rewrites_consistency(load_run_meta(cfg, list(scoring)), p["rewrites"])
     reported = {(r["image_id"], r["method"]): float(r["iou"])
                 for r in read_rows(results / "per_image.csv") if r.get("missing", "").lower() != "true"}
     rewrite_path = Path(p["rewrites"])

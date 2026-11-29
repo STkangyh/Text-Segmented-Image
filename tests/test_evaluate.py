@@ -64,7 +64,6 @@ def test_digest_mismatch_is_rejected(cfg):
     _write_fake_masks(cfg, digest_p="aaa", digest_h="bbb")
     with pytest.raises(DigestMismatch):
         run_evaluation(cfg, make_plots=False)
-    run_evaluation(cfg, allow_digest_mismatch=True, make_plots=False)
 
 
 def test_label_rules():

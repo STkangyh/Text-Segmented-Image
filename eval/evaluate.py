@@ -12,7 +12,7 @@ from PIL import Image
 
 from common.config import base_arg_parser, config_from_args, mask_dir
 from common.mask_io import load_mask
-from common.runmeta import read_json
+from common.runmeta import load_rewrites, read_json, rewrites_digest
 from data.reasonseg import dataset_from_config
 from eval.bootstrap import bootstrap_ci, paired_bootstrap_diff
 from eval.metrics import ciou, giou, intersect_union, per_image_iou
@@ -33,14 +33,32 @@ def load_run_meta(cfg: dict, methods: list[str]) -> dict[str, dict]:
     return metas
 
 
-def check_rewrites_consistency(metas: dict[str, dict]) -> None:
-    """rewrites.json을 읽은 방법(B, C, ...)이 모두 같은 noun phrase를 썼는지 확인."""
-    digests = {m: v["rewrites_digest"] for m, v in metas.items() if v.get("rewrites_digest")}
+def check_rewrites_consistency(metas: dict[str, dict], rewrites_path: str | Path | None = None) -> None:
+    """rewrites 입력을 쓰는 방법들의 digest와 현재 split의 파일을 대조한다."""
+    # B 또는 C로 시작하는 폴더는 메타가 없어도 rewrites 사용으로 판단한다.
+    # 별칭 폴더는 method=B/C*, backend=daam/hook, rewrites_path 키 또는 digest로 판단한다.
+    def uses_rewrites(name, meta):
+        method = str(meta.get("method", ""))
+        return (name == "B" or name.startswith("C") or method == "B" or method.startswith("C")
+                or meta.get("backend") in ("daam", "hook")
+                or "rewrites_path" in meta or "rewrites_digest" in meta)
+
+    users = {m: v for m, v in metas.items() if uses_rewrites(m, v)}
+    missing = [m for m, v in users.items() if not v.get("rewrites_digest")]
+    if len(users) >= 2 and missing:
+        raise DigestMismatch("rewrites를 쓰는 방법의 _run.json 또는 rewrites_digest가 없습니다: "
+                             + ", ".join(missing))
+    digests = {m: v["rewrites_digest"] for m, v in users.items() if v.get("rewrites_digest")}
     if len(set(digests.values())) > 1:
         raise DigestMismatch(
-            "방법별 rewrites digest가 다릅니다 → B와 C가 서로 다른 rewrites.json을 읽었습니다.\n"
-            + "\n".join(f"  {m}: {d[:16]}" for m, d in digests.items())
-            + "\n같은 rewrites.json으로 다시 생성하거나, 알고 있다면 --allow-digest-mismatch")
+            "방법별 rewrites digest가 다릅니다. 같은 rewrites.json으로 생성한 결과를 사용하세요.\n"
+            + "\n".join(f"  {m}: {d[:16]}" for m, d in digests.items()))
+    if rewrites_path is not None and Path(rewrites_path).is_file() and digests:
+        current = rewrites_digest(load_rewrites(rewrites_path))
+        stale = [m for m, digest in digests.items() if digest != current]
+        if stale:
+            raise DigestMismatch(f"현재 split의 {rewrites_path}와 rewrites digest가 다릅니다: "
+                                 + ", ".join(stale))
 
 
 def compute_per_image(cfg: dict, samples, methods: list[str], missing_policy: str = "empty") -> pd.DataFrame:
@@ -94,6 +112,14 @@ def subsets_of(per_image: pd.DataFrame, labels: pd.DataFrame | None) -> dict[str
 
 def summarize(per_image: pd.DataFrame, subsets: dict[str, list[str]], methods: list[str],
               pairs: list[list[str]], n_boot: int, ci: float, seed: int):
+    valid_pairs = []
+    for a, b in pairs:
+        missing = [m for m in (a, b) if m not in methods]
+        if missing:
+            print(f"[경고] pair {a}-{b} 건너뜀: {', '.join(missing)} 없음. "
+                  "C_val을 비교하려면 --set 'eval.pairs=[[B,A],[C_val,B],[C_val,A]]'")
+        else:
+            valid_pairs.append((a, b))
     res_rows, diff_rows = [], []
     by_m = {m: per_image[per_image["method"] == m].set_index("image_id") for m in methods}
     for sname, ids in subsets.items():
@@ -107,7 +133,7 @@ def summarize(per_image: pd.DataFrame, subsets: dict[str, list[str]], methods: l
                 method=m, subset=sname, n=len(ids), missing=int(d["missing"].sum()),
                 gIoU=100 * giou(I, U), gIoU_lo=100 * b["giou_lo"], gIoU_hi=100 * b["giou_hi"],
                 cIoU=100 * ciou(I, U), cIoU_lo=100 * b["ciou_lo"], cIoU_hi=100 * b["ciou_hi"]))
-        for a, bm in pairs:
+        for a, bm in valid_pairs:
             if a not in arrays or bm not in arrays:
                 continue
             (Ia, Ua), (Ib, Ub) = arrays[a], arrays[bm]
@@ -123,7 +149,7 @@ def summarize(per_image: pd.DataFrame, subsets: dict[str, list[str]], methods: l
     return pd.DataFrame(res_rows), pd.DataFrame(diff_rows)
 
 
-def run_evaluation(cfg: dict, methods: list[str] | None = None, allow_digest_mismatch: bool = False,
+def run_evaluation(cfg: dict, methods: list[str] | None = None,
                    make_plots: bool = True) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     ecfg = cfg["eval"]
     methods = methods or list(ecfg["methods"])
@@ -136,12 +162,7 @@ def run_evaluation(cfg: dict, methods: list[str] | None = None, allow_digest_mis
     for m, meta in metas.items():
         if meta.get("backend") == "mock":
             print(f"[warn] {m}: backend=mock 결과입니다 (테스트용)")
-    try:
-        check_rewrites_consistency(metas)
-    except DigestMismatch:
-        if not allow_digest_mismatch:
-            raise
-        print("[warn] rewrites digest 불일치를 무시하고 진행합니다")
+    check_rewrites_consistency(metas, cfg["paths"]["rewrites"])
 
     samples = list(dataset_from_config(cfg))
     labels_path = Path(cfg["paths"]["labels"])
@@ -190,11 +211,10 @@ def format_table(results: pd.DataFrame, diffs: pd.DataFrame) -> str:
 def main():
     ap = base_arg_parser(__doc__)
     ap.add_argument("--method", action="append", default=None, help="평가할 방법 (기본: eval.methods)")
-    ap.add_argument("--allow-digest-mismatch", action="store_true")
     ap.add_argument("--no-plots", action="store_true")
     args = ap.parse_args()
     cfg = config_from_args(args)
-    _, results, diffs = run_evaluation(cfg, args.method, args.allow_digest_mismatch, not args.no_plots)
+    _, results, diffs = run_evaluation(cfg, args.method, make_plots=not args.no_plots)
     print(format_table(results, diffs))
     print(f"\n저장: {cfg['paths']['results_dir']}")
 

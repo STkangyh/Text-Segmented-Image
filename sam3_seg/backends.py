@@ -156,7 +156,10 @@ class OfficialSam3:
         with torch.inference_mode(), _autocast(self.dtype):
             state = self.processor.set_image(image)
             out = self.processor.set_text_prompt(state=state, prompt=text)
-        return _normalize_masks(out["masks"], out["scores"], (image.height, image.width), self.mask_threshold)
+        # masks_logits는 이름과 달리 processor가 sigmoid를 적용한 확률이다.
+        # tensor 상태에서 비교해 dtype 반올림까지 기존 > 0.5와 같게 유지한다.
+        masks = out["masks_logits"] > self.mask_threshold
+        return _normalize_masks(masks, out["scores"], (image.height, image.width), self.mask_threshold)
 
 
 class HFSam3:

@@ -154,6 +154,8 @@ from google.colab import drive; drive.mount('/content/drive')
   - `hook`: 실제 이미지를 VAE encode → timestep {100,200,300}에서 noise 추가 → UNet 1회 forward하며
     16×16·32×32 cross-attention을 평균. 생성 과정이 없어서 빠르고 결정적이다.
 - noun phrase의 content word(불용어 제외)별 heatmap을 평균(`aggregate_words`)한다.
+  새로 추론한 이미지의 요청·성공·실패 단어와 에러 요약은 `heatmaps/<방법>/_words.jsonl`에 기록한다.
+  resume으로 건너뛴 기존 이미지는 재추론하지 않으므로 단어 로그가 없을 수 있다.
 - threshold 기본값은 Otsu. heatmap이 `heatmaps/C/`에 저장되므로 GPU 없이 다시 자를 수 있다:
   `python -m diffusion.rethreshold --threshold 0.4 --method-name C_t040`
   (**threshold는 val에서 고르고 test에 그대로 적용**할 것 — test에서 고르면 leakage.)
@@ -161,7 +163,7 @@ from google.colab import drive; drive.mount('/content/drive')
   `c_threshold.json`의 `val_rewrites_digest`는 val 입력의 출처 기록이다. split마다 이미지 ID와 noun phrase가 달라지므로 digest는 split 간 대조에서 제외한다.
   1. `python -m diffusion.sweep_threshold --split val` (기본 gIoU, 결과는 `val/results/`)
   2. `python -m diffusion.rethreshold --split test --from-val`
-  3. `python -m eval.evaluate --split test --method C_val`
+  3. `python -m eval.evaluate --split test --method A --method B --method C_val --set 'eval.pairs=[[B,A],[C_val,B],[C_val,A]]'`
 - heatmap과 threshold 중 어디서 성능이 제한되는지 분석: `python -m diffusion.oracle_threshold --split val`
   (GPU 불필요). global과 이미지별 oracle의 gIoU/cIoU, pointing accuracy, best threshold 분포를
   `results/c_oracle_per_image.csv`, `results/c_oracle_summary.json`에 저장하며 `masks/`에는 쓰지 않는다.
@@ -184,6 +186,9 @@ python -m eval.check_masks --method A --method B --method C --split val
 
 # 3) 평가
 python -m eval.evaluate --split val
+# test: val에서 고른 threshold의 C_val을 A·B와 비교
+python -m eval.evaluate --split test --method A --method B --method C_val \
+    --set 'eval.pairs=[[B,A],[C_val,B],[C_val,A]]'
 ```
 
 출력 (`outputs/<split>/results/`):
