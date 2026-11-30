@@ -23,12 +23,16 @@
   | negation | 3 | 24.2 | 82.0 | 18.2 | −63.8 [−78.9, −36.7] | +57.8 [0.0, 87.8] | −6.0 [−36.7, 12.1] |
 
   - cIoU는 `results.csv`, `diffs.csv`에 있다. C_val−B의 cIoU 차이도 function·part에서 CI가 0을 포함하지 않는다. other에서는 −17.1 [−47.4, 1.1]로 0을 포함한다.
-- 해석 (경향):
-  - C_val은 모든 유형에서 B보다 낮다. 격차는 function에서 가장 크고 part·other에서 작다. 유형 사이의 격차 차이는 검정하지 않았다.
-  - other에서만 A가 B보다 높다. 원래 query가 이미 짧은 명사구라 rewrite가 손해일 수 있다는 가설이다. CI가 0을 포함하므로 `python -m eval.visualize --split val --type other --pick random --k 18 --method A --method B --method C_val`로 사례를 먼저 본다.
-  - part에서는 A가 가장 약하고, C_val이 A와 비슷하다.
-  - 유형과 길이가 섞여 있다(other 전부 short, part 22/27 long). location·negation은 n<10이라 해석하지 않는다. subset이 많아서 우연히 유의한 것이 섞일 수 있다.
-- 팀 공유 문서: "val 결과" 절에 유형별 표와 위 해석을 추가했다(rev 41).
+- 해석 (경향, astra 검토 반영):
+  - C_val의 gIoU는 다섯 유형 모두 B보다 낮다. n≥10인 유형에서 C_val−B는 function −46.4, part −31.6, other −22.5%p. 세 유형 사이에서 격차 자체가 다른지는 검정하지 않았다. 절댓값 순으로는 negation·location이 더 크므로 "function에서 가장 크다"고 쓰지 않는다.
+  - other는 A의 gIoU가 B보다 높은 유일한 유형이다(B−A −20.4 [−41.9, 1.9]). other 18장은 "the stronger Mario", "the man who seems to lose"처럼 비교·상태·상황 판단으로 대상을 가리키는 짧은 구이고 전부 short다. rewrite가 수식어나 대상을 바꿨는지는 18장의 원문·rewrite·GT·A/B mask를 대조해 봐야 한다: `python -m eval.visualize --split val --type other --pick random --k 18 --method A --method B --method C_val`.
+  - part에서 A의 gIoU가 가장 낮다(A 21.1, C_val 25.3, B 56.9). C_val−A +4.2 [−7.0, 15.6]은 우열을 판단할 수 없다는 뜻이지 "비슷하다"는 뜻이 아니다.
+  - gIoU와 cIoU의 방향이 다른 곳: other B−A(gIoU −20.4, cIoU +8.0, 둘 다 CI가 0 포함), function C_val−A(gIoU −14.4 *, cIoU +1.8 [−4.6, 6.8]).
+  - location(9)·negation(3)은 값만 기술한다. bootstrap은 관측한 이미지만 다시 뽑으므로 CI가 0을 제외해도 일반화 근거가 약하다(3장이면 가능한 표본 구성이 10가지뿐).
+  - 유형과 길이가 섞여 있다(other 전부 short, part 22/27 long). 별표는 개별 CI 기준이고 다중 비교 보정은 없다.
+  - 라벨: 팀원3 한 명이 keyword 초안을 검토(72장 수정, other→function 44장). 보조 유형 51장도 주 유형 하나만 집계. 교차 검수 없음, 라벨링 때 결과를 봤는지는 기록 없음.
+- test 전에 정할 것 (astra 제안): 주 비교는 전체 C_val−B ΔgIoU 하나. 유형 간 비교는 미리 하나만 정하고(예: function과 part의 C_val−B 차이), 그 차이 자체의 CI를 구한다. 한쪽이라도 10장 미만이면 기술값만. 나머지는 탐색 결과로 표시. test 라벨은 예측·IoU를 열기 전에 유형 정의와 우선순위를 문서로 고정하고, 두 번째 팀원이 일부를 독립 라벨링해 일치율을 기록한다.
+- 팀 공유 문서: "val 결과" 절에 유형별 표와 위 해석을 추가했다(rev 41). astra(gpt-6.2-astra) 검토로 해석 문장을 고쳤다(rev 42). 처음 쓴 other 예시 "the cesspit"은 실제로 function 라벨이라 뺐다. 숫자 옮김·반올림 오류는 없었다.
 - 확인 못 한 것: 라벨 교차 검수(팀원1), other 사례 그림, test.
 - 남은 일: test에서 볼 유형 비교를 test 결과 전에 정한다. test 라벨은 예측·IoU를 보지 않고 매긴다.
 
