@@ -10,6 +10,26 @@
 
 ## 기록
 
+### 2026-11-30 · claude/other-cases · Claude + astra · val 유형 other 18장 사례 분석
+- 한 일: 서버에서 `python -m eval.visualize --split val --type other --pick random --k 18 --method A --method B --method C_val`로 그림 18장을 만들었다(사람이 실행, `outputs/val/results/figures/qualitative/random_other/`). Claude와 astra(gpt-6.2-astra)가 각자 분류한 뒤 다른 판정 3건과 집계 기준을 상의해 합의했다.
+- 분류 기준(1단계, rewrite 의미): 대상 교체(phrase가 GT와 다른 물체), 선택 단서 손실(phrase가 GT와 이미지 안 다른 후보에 모두 맞음), 대상 보존(phrase로 같은 대상 특정 가능), 판정 보류. 2단계로 B mask가 무엇을 덮었는지 기록했다.
+- 합의 결과: 대상 교체 3, 선택 단서 손실 9, 대상 보존 5, 판정 보류 1.
+
+  | 범주 | 이미지(앞 6자리) · query → phrase (A → B IoU) |
+  |---|---|
+  | 대상 교체 | 604450 reflection of the object → coins (0.95 → 0.00), 998317 something hot and light → firewood (0.82 → 0.00), 170318 the man who seems to lose → black gloves (0.44 → 0.00) |
+  | 선택 단서 손실 (a) 정답과 다른 후보를 함께 덮음 | 명확 5: 862728 stacked cookies → cookies (0.97 → 0.26), 840300 shooting a free throw → basketball players (0.95 → 0.74), 767040 may need repair → black cars (0.49 → 0.51, A도 두 차), 765775 tongue out → dogs (0.01 → 0.28, A는 혀만), 141564 stronger Mario → mario characters (0.76 → 0.58, A도 작은 마리오). 확신 낮음 2: 231082 solitary tree → palm trees (0.84 → 0.82), 776331 shadow of the red car → shadows (0.89 → 0.89) |
+  | 선택 단서 손실 (b) 다른 후보만 덮음 | 151656 fastest sinking ship → rusty ships (0.00 → 0.00, A도 같은 다른 배) |
+  | 선택 단서 손실 (c) 정답 후보만 덮음 | 115360 already won → wrestlers (0.95 → 0.84, 정답 선수 일부 누락) |
+  | 대상 보존 | 850060 different from the other plants → flowers (0.01 → 0.93, A는 화면 거의 전체), 565280 closer to lipstick color → red cars (0.98 → 0.98), 523516 reaches the sky → palm trees (0.85 → 0.87), 219574 unopened flower bud → unopened flower buds (0.72 → 0.21, GT도 여러 봉오리인데 B가 대부분 놓침), 151252 speaking currently → people speaking (0.95 → 0.00, B가 다른 참석자 선택) |
+  | 판정 보류 | 134357 places for further exploration → caves (세 방법 모두 0.16, 암벽 전체를 덮음) |
+
+- B IoU 0.00인 5장: 대상 교체 3, 다른 배 선택 1(A도 같음), 대상 보존인데 다른 사람 선택 1. 빈 예측은 0장이고, 5장 모두 "다른 instance까지 union으로 합친" 경우가 아니다. 170318은 B가 덮은 장갑 일부가 GT ignore(마젠타)와 겹친다. 998317에서 B가 덮은 작은 조각의 정체는 불확실하다.
+- 해석 (경향): other에서 B가 A보다 낮은 것은 Qwen의 대상 교체(3장, 모두 B 0점)와 선택 단서 손실(9장 중 7장에서 B가 다른 후보까지 덮음)이 섞인 결과로 보인다. 복수형 자체가 원인이라고는 말할 수 없다(flower buds·caves는 GT도 여럿). rewrite가 확실히 도운 사례는 850060 하나다. C에서는 그림자(776331, 0.04)와 가는 야자수(523516, 0.02)에서 heatmap이 차·건물로 끌려갔다.
+- 판정이 갈렸던 것: 776331은 Claude가 보존 → 손실로 바꿈("of the red car"가 빠짐). 151252는 Claude가 손실(단수와 "currently"가 빠짐), astra가 보존("speaking"이 남음, 다른 발언자 확인 불가) → 보존으로 합의하되 확신 낮음. 134357은 astra가 보존 → 보류로 바꿈.
+- 한계: 두 판정자 모두 IoU가 찍힌 그림을 보고 분류했다(blind 아님). 사람 판정자 검수 없음. 그림 해상도로 작은 추가 영역(231082, 776331)의 정체는 확신하기 어렵다. 18장 사례라 비율을 일반화하지 않는다.
+- 남은 일: 팀원 한 명이 IoU를 가리고 1단계 분류를 다시 매겨 일치율을 본다. prompt v2(구별 단서 유지)는 이 결과만으로 정하지 않는다. 한다면 별도 output root에서 B·C를 함께 다시 돌리고 탐색 결과로만 보고한다.
+
 ### 2026-11-30 · claude/plot-font-candidates · Claude 작성, Codex(sol) 리뷰 · 서버 그림 글자가 전부 □로 나오던 문제
 - 증상: 서버의 `eval.visualize` 그림에서 영어 제목·query까지 모든 글자가 □로 나왔다. 서버에서 `korean_font_path()`가 matplotlib 동봉 `LastResortHE-Regular.ttf`를 반환했다(사람이 확인). 이 폰트는 모든 글자를 상자 glyph로 매핑해 한글 glyph 검사를 통과한다. 기존 코드는 후보 이름을 우선순위로만 쓰고 폰트 전체를 훑었다.
 - 한 일: `eval/plot_font.py`가 `FONT_CANDIDATES` 이름의 폰트만 보고, 한글 라벨 글자와 영문 대·소문자·숫자·제목 구두점 glyph가 모두 있어야 고른다. 없으면 기존대로 DejaVu Sans와 영어 라벨. 테스트 3개 추가(후보 밖 폰트 무시, 라틴 glyph 누락, LastResort만 있을 때 DejaVu 적용까지).
