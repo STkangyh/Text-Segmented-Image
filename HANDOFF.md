@@ -25,7 +25,7 @@
   - cIoU는 `results.csv`, `diffs.csv`에 있다. C_val−B의 cIoU 차이도 function·part에서 CI가 0을 포함하지 않는다. other에서는 −17.1 [−47.4, 1.1]로 0을 포함한다.
 - 해석 (경향):
   - C_val은 모든 유형에서 B보다 낮다. 격차는 function에서 가장 크고 part·other에서 작다. 유형 사이의 격차 차이는 검정하지 않았다.
-  - other에서만 A가 B보다 높다. 원래 query가 이미 짧은 명사구라 rewrite가 손해일 수 있다는 가설이다. CI가 0을 포함하므로 `python -m eval.visualize --split val --type other --pick random --k 18`로 사례를 먼저 본다.
+  - other에서만 A가 B보다 높다. 원래 query가 이미 짧은 명사구라 rewrite가 손해일 수 있다는 가설이다. CI가 0을 포함하므로 `python -m eval.visualize --split val --type other --pick random --k 18 --method A --method B --method C_val`로 사례를 먼저 본다.
   - part에서는 A가 가장 약하고, C_val이 A와 비슷하다.
   - 유형과 길이가 섞여 있다(other 전부 short, part 22/27 long). location·negation은 n<10이라 해석하지 않는다. subset이 많아서 우연히 유의한 것이 섞일 수 있다.
 - 팀 공유 문서: "val 결과" 절에 유형별 표와 위 해석을 추가했다(rev 41).
