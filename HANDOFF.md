@@ -10,6 +10,28 @@
 
 ## 기록
 
+### 2026-11-30 · claude/val-types · Claude · 서버 val 유형별 평가 결과
+- 한 일 (서버, 사람이 실행): 유형 라벨을 `outputs/val/labels.csv`로 올리고 `eval.evaluate --split val --method A --method B --method C_val`(pair 3개)을 다시 돌렸다. `labels.csv에 없는 이미지` 경고 없음. 전체·short·long 숫자는 11/29와 같다.
+- 확인한 것 (서버 출력, gIoU %, 차이는 paired ΔgIoU %p [95% CI], *는 CI가 0 미포함이고 n≥10):
+
+  | 유형 | n | A | B | C_val | C_val−B | B−A | C_val−A |
+  |---|---|---|---|---|---|---|---|
+  | function | 143 | 37.7 | 69.7 | 23.3 | −46.4 [−52.2, −40.6] * | +32.0 [24.5, 39.4] * | −14.4 [−20.7, −8.2] * |
+  | part | 27 | 21.1 | 56.9 | 25.3 | −31.6 [−45.1, −19.3] * | +35.8 [17.9, 53.5] * | +4.2 [−7.0, 15.6] |
+  | other | 18 | 65.3 | 44.8 | 22.3 | −22.5 [−37.6, −6.8] * | −20.4 [−41.9, 1.9] | −43.0 [−61.1, −23.1] * |
+  | location | 9 | 44.3 | 69.3 | 21.2 | −48.1 [−65.7, −28.6] | +25.0 [−12.4, 63.4] | −23.1 [−55.6, 12.1] |
+  | negation | 3 | 24.2 | 82.0 | 18.2 | −63.8 [−78.9, −36.7] | +57.8 [0.0, 87.8] | −6.0 [−36.7, 12.1] |
+
+  - cIoU는 `results.csv`, `diffs.csv`에 있다. C_val−B의 cIoU 차이도 function·part에서 CI가 0을 포함하지 않는다. other에서는 −17.1 [−47.4, 1.1]로 0을 포함한다.
+- 해석 (경향):
+  - C_val은 모든 유형에서 B보다 낮다. 격차는 function에서 가장 크고 part·other에서 작다. 유형 사이의 격차 차이는 검정하지 않았다.
+  - other에서만 A가 B보다 높다. 원래 query가 이미 짧은 명사구라 rewrite가 손해일 수 있다는 가설이다. CI가 0을 포함하므로 `python -m eval.visualize --split val --type other --pick random --k 18`로 사례를 먼저 본다.
+  - part에서는 A가 가장 약하고, C_val이 A와 비슷하다.
+  - 유형과 길이가 섞여 있다(other 전부 short, part 22/27 long). location·negation은 n<10이라 해석하지 않는다. subset이 많아서 우연히 유의한 것이 섞일 수 있다.
+- 팀 공유 문서: "val 결과" 절에 유형별 표와 위 해석을 추가했다(rev 41).
+- 확인 못 한 것: 라벨 교차 검수(팀원1), other 사례 그림, test.
+- 남은 일: test에서 볼 유형 비교를 test 결과 전에 정한다. test 라벨은 예측·IoU를 보지 않고 매긴다.
+
 ### 2026-11-30 · claude/labels-quickref · Claude · val 유형 라벨 검사, 서버 명령 빠른 참조
 - 한 일: 팀원3이 만든 val 유형 라벨(`2026.11.30.labels.csv`, 엑셀 원본 `.xlsx` 포함)을 검사했다. 파일은 로컬 `datasets/`에 있다(git 제외). [astrago/README.md](astrago/README.md) 맨 앞에 워크로드 생성 값, 실행 명령어, 접속 후 명령, 자주 쓰는 실행을 모은 "0. 빠른 참조"를 넣었다.
 - 확인한 것 (라벨 파일만, 로컬):
