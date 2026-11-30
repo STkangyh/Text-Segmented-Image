@@ -10,6 +10,14 @@
 
 ## 기록
 
+### 2026-11-30 · claude/plot-font-candidates · Claude 작성, Codex(sol) 리뷰 · 서버 그림 글자가 전부 □로 나오던 문제
+- 증상: 서버의 `eval.visualize` 그림에서 영어 제목·query까지 모든 글자가 □로 나왔다. 서버에서 `korean_font_path()`가 matplotlib 동봉 `LastResortHE-Regular.ttf`를 반환했다(사람이 확인). 이 폰트는 모든 글자를 상자 glyph로 매핑해 한글 glyph 검사를 통과한다. 기존 코드는 후보 이름을 우선순위로만 쓰고 폰트 전체를 훑었다.
+- 한 일: `eval/plot_font.py`가 `FONT_CANDIDATES` 이름의 폰트만 보고, 한글 라벨 글자와 영문 대·소문자·숫자·제목 구두점 glyph가 모두 있어야 고른다. 없으면 기존대로 DejaVu Sans와 영어 라벨. 테스트 3개 추가(후보 밖 폰트 무시, 라틴 glyph 누락, LastResort만 있을 때 DejaVu 적용까지).
+- Codex(gpt-6.1-sol high) 리뷰: merge 가능. 비차단 2건(라틴 검사 글자 부족, 선택→적용 연결 테스트 없음)을 반영했다. `.ttc`의 첫 face만 검사하는 기존 한계는 남는다.
+- 확인한 것: pytest 전체 통과. Mac에서는 그대로 AppleGothic을 고른다.
+- 확인 못 한 것: 서버에서 새 그림. `git pull` 후 그림을 다시 만들면 된다(`eval.visualize`는 같은 이름으로 덮어쓴다).
+- 남은 일: 그림에 한글을 쓰려면 이미지에 `fonts-noto-cjk`를 넣어야 한다(재빌드, 사람이 결정). 지금 그림은 영어만 써서 필요 없다.
+
 ### 2026-11-30 · claude/val-types · Claude · 서버 val 유형별 평가 결과
 - 한 일 (서버, 사람이 실행): 유형 라벨을 `outputs/val/labels.csv`로 올리고 `eval.evaluate --split val --method A --method B --method C_val`(pair 3개)을 다시 돌렸다. `labels.csv에 없는 이미지` 경고 없음. 전체·short·long 숫자는 11/29와 같다.
 - 확인한 것 (서버 출력, gIoU %, 차이는 paired ΔgIoU %p [95% CI], *는 CI가 0 미포함이고 n≥10):
