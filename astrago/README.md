@@ -16,6 +16,53 @@ MIG `3g.40gb`(A100의 40 GiB slice)면 Qwen2.5-VL-7B를 bf16으로 그대로 올
 환경을 이미지 하나와 venv 두 개로 나눈 이유는 transformers 버전이다. 팀원1은 5.9.0(Sam3Model)을 쓰고,
 DAAM은 4.30.2에 묶여 있으며 Python 3.12에서는 설치가 안 된다. hook은 4.48.3이다. 셋이 한 python에 같이 들어갈 수 없다.
 
+## 0. 빠른 참조 (복붙용)
+
+이미 셋업을 한 번 끝낸 워크스페이스에서 **워크로드를 새로 만들 때** 쓰는 값이다. 자세한 설명은 아래 2–4장에 있다.
+꺼 둔 워크로드를 **제어**의 전원 아이콘으로 다시 켤 때는 입력값이 그대로 남아 있으므로 이 표를 다시 넣지 않아도 된다.
+
+**워크로드 생성 화면**
+
+| 칸 | 값 |
+|---|---|
+| 작업 유형 | 인터랙티브 잡 (IDE) |
+| 워크로드 이름 | `tsi-m1` / `tsi-m2` / `tsi-eval` |
+| GPU | 토글 켜기 → MIG `3g.40gb` 슬라이더 **1** (평가만 하면 끄기) |
+| 자원 | 사용자 설정, CPU **16**, MEM **125** |
+| 이미지 | Custom, Private Image 끔, `0hoooni/tsi-gpu:0.1` |
+| 데이터셋 경로 | 타입 워크스페이스 → `ASTRAGO NFS ...` → Mount Path `/data/reasonseg` |
+| 환경 변수 | 없음 |
+| 포트 | `vscode` / `8080` 줄의 서비스 포트에 `31001` / `31002` / `31003` |
+
+**실행 명령어** (한 줄 그대로):
+
+```bash
+bash -c 'cd /data/reasonseg && (test -d Text-Segmented-Image || git clone -q https://github.com/STkangyh/Text-Segmented-Image.git); if [ -f Text-Segmented-Image/astrago/start.sh ]; then exec bash Text-Segmented-Image/astrago/start.sh; else exec code-server --cert=false --auth=none --bind-addr=0.0.0.0:8080 /data/reasonseg; fi'
+```
+
+**뜬 뒤 웹터미널에서**:
+
+```bash
+tmux -u new -s m1                                                # 팀원2는 m2, 팀원3은 eval. 다시 붙기: tmux -u attach -t m1
+source /data/reasonseg/Text-Segmented-Image/astrago/env.sh      # repo 폴더로 이동까지 한다. 팀원2는 이어서 use_env daam
+git pull --ff-only && git rev-parse --short HEAD                 # 실행한 commit을 기록해 둔다
+nvidia-smi -L                                                    # MIG 3g.40gb 1개
+```
+
+**자주 쓰는 실행** (전부 resume된다. 끊기면 같은 명령을 다시 실행):
+
+```bash
+python -m rewrite.run --split val 2>&1 | tee -a $WS/logs/rewrite_val.log                    # 팀원1
+python -m sam3_seg.run --method A --split val 2>&1 | tee -a $WS/logs/sam3_A_val.log         # 팀원1
+python -m sam3_seg.run --method B --split val 2>&1 | tee -a $WS/logs/sam3_B_val.log         # 팀원1
+python -m diffusion.run --split val 2>&1 | tee -a $WS/logs/diffusion_val.log                # 팀원2 (use_env daam 후)
+python -m diffusion.rethreshold --split test --from-val                                     # 팀원2, val threshold를 test에 적용
+python -m eval.evaluate --split val --method A --method B --method C_val --set 'eval.pairs=[[B,A],[C_val,B],[C_val,A]]'   # 팀원3
+```
+
+- test는 `--split val`을 `--split test`로 바꾼다. threshold는 val에서만 고른다.
+- 유형별 집계는 `outputs/<split>/labels.csv`가 있을 때만 나온다. 로컬에서 만든 라벨은 code-server 탐색기로 그 경로에 올린다.
+
 ## 1. 이미지 빌드하고 Docker Hub에 올리기 (Mac, 한 사람만)
 
 **이미 올려 둠: `0hoooni/tsi-gpu:0.1`** (2026-11-28, digest `sha256:ce2050909141…`). Dockerfile이나 requirements를 바꿨을 때만 태그를 올려서(`0.2`) 다시 빌드한다.

@@ -10,6 +10,20 @@
 
 ## 기록
 
+### 2026-11-30 · claude/labels-quickref · Claude · val 유형 라벨 검사, 서버 명령 빠른 참조
+- 한 일: 팀원3이 만든 val 유형 라벨(`2026.11.30.labels.csv`, 엑셀 원본 `.xlsx` 포함)을 검사했다. 파일은 로컬 `datasets/`에 있다(git 제외). [astrago/README.md](astrago/README.md) 맨 앞에 워크로드 생성 값, 실행 명령어, 접속 후 명령, 자주 쓰는 실행을 모은 "0. 빠른 참조"를 넣었다.
+- 확인한 것 (라벨 파일만, 로컬):
+  - 200행, `image_id` 중복 없음, 확장자 없음. 열은 `image_id, query, is_sentence, auto_type, query_type, note`. 줄 끝 쉼표 때문에 이름 없는 빈 열이 하나 더 있지만 `eval.evaluate`는 `image_id`·`query_type`만 읽으므로 영향 없다. `eval.label_queries`를 다시 돌리면 `query_type`·`note`는 보존되고 빈 열은 사라진다.
+  - `query_type`은 모두 허용 값. 분포: function 143, part 27, other 18, location 9, negation 3.
+  - 유형 × 길이(short/long): function 55/88, part 5/22, other 18/0, location 7/2, negation 2/1.
+  - keyword 자동 라벨에서 72행을 사람이 고쳤다. 가장 많은 것은 other → function 44행. 51행은 `note`에 보조 유형(`type_2=`)이 있다.
+- 확인 못 한 것: 라벨의 `image_id`가 서버 val 200장과 맞는지(로컬에 데이터·결과 없음), 유형별 gIoU·cIoU. 서버에서 `outputs/val/labels.csv`로 올리고 `eval.evaluate`를 돌렸을 때 `labels.csv에 없는 이미지` 경고가 없으면 맞는 것이다.
+- 해석할 때 주의:
+  - function이 72%라 function 결과는 전체와 거의 같다. location(9)·negation(3)은 CI가 너무 넓어 유형 간 차이를 주장하기 어렵다. 사례 분석으로만 쓰거나 작은 유형을 묶는 것을 고려한다.
+  - other는 전부 short라 길이 subset과 겹친다.
+  - 이 기준을 test 라벨에도 그대로 쓴다. test 라벨은 예측과 IoU를 보지 않고 매긴다.
+- 남은 일: 서버에서 val 유형별 평가. test 라벨링.
+
 ### 2026-11-29 · claude/handoff-1129 · Claude · 서버 val 실행 결과와 현재 상태 (오늘 전체 정리)
 - 한 일 (서버, 사람이 실행):
   - Astrago 서버 구축: `gpu_check` 전부 OK, `first_setup` 완료(데이터 val·test, pytest, daam·hook venv). SAM 3 gated model 허용 받음.
