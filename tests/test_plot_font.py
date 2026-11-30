@@ -46,6 +46,51 @@ def test_font_requires_all_label_glyphs(monkeypatch):
     assert plot_font.korean_font_path() is None
 
 
+def test_font_ignores_fonts_outside_candidates(monkeypatch):
+    # 서버에서 모든 글자를 상자로 그리는 대체용 폰트가 골라져 영어까지 □로 나왔다.
+    monkeypatch.setattr(plot_font.font_manager.fontManager, "ttflist",
+                        [SimpleNamespace(name="Some Catch-all Fallback", fname="catchall.ttf")])
+    calls = []
+
+    def load_font(path):
+        calls.append(path)
+        return SimpleNamespace(get_char_index=lambda code: 1)
+
+    monkeypatch.setattr(plot_font, "FT2Font", load_font)
+    assert plot_font.korean_font_path() is None
+    assert calls == []
+
+
+@pytest.mark.parametrize("missing", ["Q", "U", "7", ":"])
+def test_font_requires_latin_glyphs(monkeypatch, missing):
+    monkeypatch.setattr(plot_font.font_manager.fontManager, "ttflist",
+                        [SimpleNamespace(name="Noto Sans CJK KR", fname="partial.ttf")])
+    monkeypatch.setattr(plot_font, "FT2Font", lambda path: SimpleNamespace(
+        get_char_index=lambda code: int(code != ord(missing))))
+    assert plot_font.korean_font_path() is None
+
+
+def test_catch_all_font_falls_back_to_dejavu(monkeypatch):
+    # 서버 재현: 한글 폰트는 없고 matplotlib 동봉 LastResort만 모든 glyph 검사를 통과한다.
+    manager = plot_font.font_manager.fontManager
+    dejavu = [font for font in manager.ttflist if font.name == "DejaVu Sans"]
+    assert dejavu
+    last_resort = plot_font.font_manager.FontEntry(fname="LastResortHE-Regular.ttf",
+                                                   name="Last Resort High-Efficiency")
+    monkeypatch.setattr(manager, "ttflist", [last_resort, *dejavu])
+    monkeypatch.setattr(plot_font, "FT2Font", lambda path: SimpleNamespace(get_char_index=lambda code: 1))
+    assert plot_font.korean_font_path() is None
+
+    figure = Figure()
+    figure.suptitle("Query: the stronger Mario")
+    figure.subplots().set_title("B   IoU 0.580")
+    plot_font.apply_figure_font(figure)
+    files = {text.get_fontproperties().get_file() for text in figure.findobj(Text) if text.get_text()}
+    expected = plot_font.font_manager.findfont("DejaVu Sans", fallback_to_default=False)
+    assert files == {expected}
+    assert "LastResort" not in expected
+
+
 @pytest.mark.parametrize("has_korean", [False, True])
 def test_figure_labels(monkeypatch, tmp_path, toy_root, has_korean):
     # 한글 폰트가 없는 CI에서도 한글 라벨 분기를 검증한다. 영어 분기는 실제 저장한다.
