@@ -10,6 +10,14 @@
 
 ## 기록
 
+### 2026-12-05 · claude/test-plan · Claude + 팀원(사람) · test 계획 고정
+- 한 일: [TEST_PLAN.md](TEST_PLAN.md)를 새로 만들어 test 결과를 보기 전에 고정할 것을 적었다. 방법과 설정, 주 비교(test 전체 C_val − B gIoU 하나), 보조 비교 두 개, test 유형 라벨 절차, 교차 라벨이 들어 있다.
+- 사람이 정한 것: 보조 비교는 Δ(function) − Δ(part)와 Δ(short) − Δ(long) 두 개(Δ = C_val − B gIoU). 교차 라벨은 무작위 100장.
+- Claude가 정한 것 (test 전에는 바꿀 수 있음): 보조 비교 판단은 Bonferroni 97.5% CI로 한다. subset 차이의 CI는 층화 bootstrap(subset마다 따로 복원추출, 안에서는 paired)으로 낸다. 평가 전에 `labels.csv` sha256을 기록한다. κ는 합의 전 값으로 보고한다.
+- 확인한 것: pytest 통과. val 참고값(Δ function −46.4, part −31.6, short −44.2, long −41.3)은 HANDOFF의 기존 숫자에서 계산했다.
+- 확인 못 한 것: test를 정말 아무도 안 돌렸는지는 HANDOFF 기록으로만 확인했다(서버는 보지 않음).
+- 남은 일: 보조 비교용 층화 bootstrap 스크립트(`eval/`), test 유형 라벨과 교차 라벨, 서버 실행 commit 기록.
+
 ### 2026-12-05 · claude/other18-human-review · Claude + 팀원(사람) · other 18장 사람 독립 분류와 합의
 - 한 일: 아래 2026-11-30 항목의 AI 분류(Claude + astra 합의)를 사람 한 명이 따로 분류해 대조했다. 판정자는 원본 이미지·GT overlay·query·phrase만 보고 4범주(대상 교체 / 선택 단서 손실 / 대상 보존 / 판정 보류) 중 하나를 골랐다. AI 분류와 A/B/C 예측·IoU는 보지 않았다(검수 페이지에서 접힌 `<details>`로 가림).
 - 독립 일치: 10/18, Cohen's κ 0.38. 사람 분포는 보존 9, 손실 4, 교체 3, 보류 2. AI 분포는 손실 9, 보존 5, 교체 3, 보류 1.
