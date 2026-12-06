@@ -10,6 +10,29 @@
 
 ## 기록
 
+### 2026-12-06 · claude/test-run-record · 사람이 서버 실행, Claude 검증 · test 779장 예측 생성과 Astrago 이전
+- 배경: Astrago는 2026-12-06 밤까지만 쓸 수 있다. 그 뒤로는 서버의 `/data/reasonseg`(결과, 모델 캐시, venv)를 쓸 수 없다고 본다.
+- 한 일 (서버, 사람이 실행. [TEST_PLAN.md](TEST_PLAN.md) 1·2절 설정 그대로):
+  - 실행 commit `41c5eec1679e49b57573f05518aa591c135f2db1`.
+  - `rewrite.run --split test`: 779장, 6분 24초, digest `5bef30cca09c3b9c…`.
+  - `sam3_seg.run --method A/B --split test`: 각각 779장, failed 0 (B 3분 8초).
+  - `diffusion.run --split test` (daam): 779장, failed 0, 28분. 처음 실행은 `venvs/daam/bin/python`이 없다는 에러로 시작하지 못해서 `FORCE=1 bash astrago/setup_venv.sh daam`로 venv를 다시 만든 뒤 돌렸다.
+  - `diffusion.rethreshold --split test --from-val`: C_val 779장, failed 0.
+  - `eval.evaluate --split test`는 돌리지 않았다. TEST_PLAN 5절대로 test 유형 라벨을 먼저 매긴다.
+- Claude가 로컬에서 확인한 것 (받은 압축 파일 기준):
+  - A, B, C, C_val mask와 `heatmaps/C`가 각 779장. 이미지 ID 집합이 `rewrites.json`의 779개와 같다. mask는 모두 8-bit grayscale(`L`)이고 값은 0과 255뿐이다.
+  - B·C·C_val의 `rewrites_digest`가 같다(`5bef30cc…`). rewrites meta: Qwen2.5-VL-7B-Instruct(revision `cc59489…`), prompt v1, bfloat16, quantization 없음, `max_pixels` 1003520, `max_new_tokens` 24. 빈 phrase 0개.
+  - `_run.json`의 settings와 versions가 val과 같다. 다른 것은 경로와 시작 시간뿐이다. 다시 만든 daam venv도 python 3.10.22, torch 2.1.2+cu121, diffusers 0.21.2, transformers 4.30.2, daam 0.2.0으로 val과 같다. SAM 3 쪽은 torch 2.10.0+cu128, transformers 5.9.0, sam3 0.1.0.
+  - C_val의 threshold는 0.35이고, 출처는 val `c_threshold.json`(gIoU 기준, n=200, 2026-11-29 생성)이다.
+  - test 로그(rewrite, sam3, diffusion)에 Traceback이 없다.
+  - 그래서 TEST_PLAN 6절(계획에서 벗어난 것)에 적을 것은 없다고 판단했다.
+- 확인 못 한 것: mask H×W가 원본 이미지와 같은지(로컬에 test 이미지 없음, 평가 때 `eval.check_masks`로 확인). 예측 품질은 보지 않았다.
+- 파일 위치 (서버 밖, git 제외):
+  - `backup_outputs_1206.tgz` (99 MB): val 전부. masks(A, B, C, C_val), heatmaps, `rewrites.json`, `labels.csv`, `results`, `results_1129`, `results_1130`. 11/29 항목에서 위치를 몰랐던 results_1130이 여기 있다.
+  - `tsi_test_outputs.tgz` (396 MB): `outputs/test`(rewrites, masks 4개, heatmaps/C)와 서버 `logs/`.
+  - 둘 다 현재 서버를 돌린 팀원의 Mac Downloads에만 있다. 팀 구글 드라이브에 올려야 한다.
+- 남은 일: 압축 파일 두 개를 팀 드라이브에 올리기. test 유형 라벨과 교차 라벨 100장. 보조 비교용 층화 bootstrap 스크립트. 그 뒤 로컬에서 test 이미지(GT)를 받아 평가. 평가 전에 `labels.csv` sha256을 기록한다.
+
 ### 2026-12-05 · claude/test-plan · Claude + 팀원(사람) · test 계획 고정
 - 한 일: [TEST_PLAN.md](TEST_PLAN.md)를 새로 만들어 test 결과를 보기 전에 고정할 것을 적었다. 방법과 설정, 주 비교(test 전체 C_val − B gIoU 하나), 보조 비교 두 개, test 유형 라벨 절차, 교차 라벨이 들어 있다.
 - 사람이 정한 것: 보조 비교는 Δ(function) − Δ(part)와 Δ(short) − Δ(long) 두 개(Δ = C_val − B gIoU). 교차 라벨은 무작위 100장.
