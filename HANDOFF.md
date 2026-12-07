@@ -10,6 +10,25 @@
 
 ## 기록
 
+### 2026-12-07 · claude/stratified-bootstrap · Claude · 보조 비교용 층화 bootstrap
+- 한 일:
+  - `eval/bootstrap.py`에 `stratified_bootstrap_delta_diff` 추가. 기존 함수는 그대로다.
+  - `eval/subset_diff.py` 새로 만듦. `results/per_image.csv`와 `labels.csv`를 읽어 Δ(function)−Δ(part), Δ(short)−Δ(long)을 계산한다. Δ = gIoU(C_val) − gIoU(B).
+  - subset마다 따로 복원추출하고, subset 안에서는 paired로 계산한다. 1000회, seed 0. 95%와 97.5%(Bonferroni) CI를 내고, 양쪽 n≥10이고 97.5% CI가 0을 포함하지 않을 때만 `differs`로 표시한다.
+  - 출력은 `results/subset_diffs.csv`와 유형 × 길이 표 `results/type_by_length.csv`.
+  - `tests/test_subset_diff.py` 6개 추가. 점추정, CI 순서, seed 재현, paired 동작, n<10 판단 안 함, 0으로 시작하는 ID 보존을 본다.
+  - TEST_PLAN 4절에 실행 명령을 적고, 6절에 `eval/bootstrap.py` 변경을 기록하고, 남은 일에 체크했다.
+- 사용: `python -m eval.evaluate --split test` 다음에 `python -m eval.subset_diff --split test`.
+- 확인한 것:
+  - `python -m pytest`: 117 passed, 1 skipped.
+  - val 백업(`backup_outputs_1206.tgz`의 `outputs/val/results/per_image.csv`, `outputs/val/labels.csv`)으로 돌렸다. 점추정이 기존 `diffs.csv`의 Δ와 같다.
+    - 유형: −46.36 − (−31.56) = **−14.80**, 95% [−29.66, −0.51], 97.5% [−31.95, 1.45] → 차이를 확인하지 못함.
+    - 길이: −44.16 − (−41.31) = **−2.85**, 95% [−12.60, 7.50], 97.5% [−14.86, 8.66] → 차이를 확인하지 못함.
+    - val 유형 × 길이: function 88 long / 55 short, part 22 / 5, other 0 / 18.
+  - val에서 유형 비교는 95% CI로는 0 밖이지만 97.5% CI로는 0을 포함한다. 계획한 기준(97.5%)으로는 "확인하지 못함"이다. val 값은 참고용이다.
+- 확인 못 한 것: test에는 아직 돌리지 않았다(라벨과 test 평가가 먼저다).
+- 남은 일: test 유형 라벨과 교차 라벨 100장, `labels.csv` sha256 기록, 로컬 test 평가.
+
 ### 2026-12-06 · claude/test-run-record · 사람이 서버 실행, Claude 검증 · test 779장 예측 생성과 Astrago 이전
 - 배경: Astrago는 2026-12-06 밤까지만 쓸 수 있다. 그 뒤로는 서버의 `/data/reasonseg`(결과, 모델 캐시, venv)를 쓸 수 없다고 본다.
 - 한 일 (서버, 사람이 실행. [TEST_PLAN.md](TEST_PLAN.md) 1·2절 설정 그대로):
