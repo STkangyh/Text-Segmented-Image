@@ -43,7 +43,7 @@ B − A와 C_val − A도 같은 방식으로 표에 넣는다. 다만 이 두 �
 | 유형 | Δ(function) − Δ(part) | −46.4 − (−31.6) = −14.8 |
 | 길이 | Δ(short) − Δ(long) | −44.2 − (−41.3) = −2.9 |
 
-- **CI 계산**: 두 subset은 서로 다른 이미지이므로 subset마다 따로 이미지를 복원추출한다(층화 bootstrap, 1000회, seed 0). 매 회 각 subset 안에서는 C_val과 B를 같은 index로 계산하고(paired), 두 Δ의 차이를 모은 뒤 percentile CI를 낸다. 지금 `eval.evaluate`는 이 차이의 CI를 내지 않으므로 test 평가 전에 스크립트를 따로 만든다(아래 남은 일).
+- **CI 계산**: 두 subset은 서로 다른 이미지이므로 subset마다 따로 이미지를 복원추출한다(층화 bootstrap, 1000회, seed 0). 매 회 각 subset 안에서는 C_val과 B를 같은 index로 계산하고(paired), 두 Δ의 차이를 모은 뒤 percentile CI를 낸다. `eval.evaluate`는 이 차이의 CI를 내지 않으므로 `eval.evaluate` 다음에 `python -m eval.subset_diff --split test`로 계산한다(결과: `results/subset_diffs.csv`, `results/type_by_length.csv`).
 - **판단 기준**: 보조 비교가 두 개라서 Bonferroni로 각각 **97.5% CI**가 0을 포함하지 않을 때만 "격차가 subset에 따라 다르다"고 쓴다. 95% CI도 같이 적는다.
 - 한쪽 subset이 10장 미만이면 숫자만 적고 판단하지 않는다(`MIN_N_FOR_SIG`와 같은 기준).
 - 해석 주의: val에서 other는 전부 short였고 part는 대부분 long이었다. 유형과 길이가 섞여 있으므로 두 결과를 따로 해석하지 않는다. test의 유형 × 길이 표를 같이 적는다.
@@ -66,12 +66,14 @@ B − A와 C_val − A도 같은 방식으로 표에 넣는다. 다만 이 두 �
 
 (test 실행 중이나 후에 계획과 달라진 것을 날짜, 무엇을, 왜 순서로 적는다. 없으면 "없음".)
 
+- 2026-12-07 · `eval/bootstrap.py`에 `stratified_bootstrap_delta_diff`를 **추가**하고 `eval/subset_diff.py`를 새로 만들었다. 4절에서 미리 계획한 스크립트이고, 기존 함수(`bootstrap_ci`, `paired_bootstrap_diff`)는 바꾸지 않았으므로 주 비교 계산에는 영향이 없다. test 평가 전, test 결과를 보지 않은 상태에서 작성했다. 계획과 달라진 것은 아니며 2절 규칙에 따라 기록만 한다.
+
 ## 7. 이 문서에 없는 분석
 
 여기 없는 비교(다른 유형, cIoU 기준 판단, prompt v2, hook backend, C 실패 원인 분석 등)는 모두 **탐색 결과**로 표시하고 결론의 근거로 쓰지 않는다. test 결과로 threshold, prompt, 설정을 다시 고르지 않는다.
 
 ## 남은 일 (test 평가 전)
 
-- [ ] 4절의 층화 bootstrap 스크립트(`eval/`)와 테스트. val로 돌려 위 val 참고값과 같은 점추정이 나오는지 확인.
+- [x] 4절의 층화 bootstrap 스크립트(`eval/subset_diff.py`)와 테스트(`tests/test_subset_diff.py`). val 점추정: 유형 −14.80, 길이 −2.85 (위 표의 −2.9는 반올림한 Δ끼리 뺀 값이라 0.05 차이). 2026-12-07.
 - [ ] test 유형 라벨과 교차 라벨 100장, κ 기록.
 - [ ] 서버 실행 commit과 `labels.csv` sha256을 HANDOFF에 기록.

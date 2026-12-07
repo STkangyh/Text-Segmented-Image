@@ -59,3 +59,37 @@ def paired_bootstrap_diff(inter_a, union_a, inter_b, union_b, n_boot: int = 1000
         # 차이가 0 이하로 나온 bootstrap 비율 (단측 p-value 근사, 참고용)
         p_giou_le0=float((dg <= 0).mean()), p_ciou_le0=float((dc <= 0).mean()),
     )
+
+
+def stratified_bootstrap_delta_diff(x_a, x_b, y_a, y_b, n_boot: int = 1000,
+                                    cis: tuple[float, ...] = (0.95, 0.975), seed: int = 0) -> dict:
+    """두 subset X, Y 사이에서 gIoU 격차가 다른지 본다: (Δ_X − Δ_Y), Δ = gIoU(a) − gIoU(b).
+
+    x_a, x_b 는 subset X 의 (intersection, union) 쌍이고 같은 이미지 순서여야 한다. y 도 같다.
+    X 와 Y 는 서로 다른 이미지이므로 subset마다 따로 복원추출한다(층화 bootstrap).
+    한 subset 안에서는 a 와 b 를 같은 index로 계산한다(paired).
+    난수: default_rng(seed) 하나에서 X 의 index를 먼저, Y 의 index를 나중에 뽑는다.
+    반환 값은 0~1 단위다. cis 의 각 수준마다 lo/hi 를 `ci{수준*1000:g}_lo` 형태 키로 돌려준다.
+    """
+    (xia, xua), (xib, xub) = x_a, x_b
+    (yia, yua), (yib, yub) = y_a, y_b
+    nx, ny = len(xia), len(yia)
+    assert nx == len(xib) and ny == len(yib), "subset 안에서 a, b 는 같은 이미지 집합이어야 합니다"
+    if nx == 0 or ny == 0:
+        raise ValueError("빈 subset 으로는 차이를 계산할 수 없습니다")
+    full = lambda n: np.arange(n)[None, :]
+    def delta(ia, ua, ib, ub, idx):
+        return _stats(ia, ua, idx)[0] - _stats(ib, ub, idx)[0]
+
+    dx0 = float(delta(xia, xua, xib, xub, full(nx))[0])
+    dy0 = float(delta(yia, yua, yib, yub, full(ny))[0])
+    rng = np.random.default_rng(seed)
+    idx_x = rng.integers(0, nx, size=(n_boot, nx))
+    idx_y = rng.integers(0, ny, size=(n_boot, ny))
+    diff = delta(xia, xua, xib, xub, idx_x) - delta(yia, yua, yib, yub, idx_y)
+    out = dict(delta_x=dx0, delta_y=dy0, diff=dx0 - dy0)
+    for c in cis:
+        lo, hi = _ci(diff, c)
+        key = f"ci{c * 1000:g}"
+        out[f"{key}_lo"], out[f"{key}_hi"] = lo, hi
+    return out
