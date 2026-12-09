@@ -10,6 +10,19 @@
 
 ## 기록
 
+### 2026-12-09 · claude/report-notes · Claude · test 라벨 초안과 보고서 한계 문장
+- test 라벨 초안 (사람이 test.zip을 받고, Claude가 로컬 Mac에서 실행):
+  - `python -m data.prepare_reasonseg --zips ~/Downloads/test.zip --out datasets/ReasonSeg` → 779쌍.
+  - `python -m eval.label_queries --split test` → `outputs/test/labels.csv` 779행. image_id와 query가 test `rewrites.json`과 모두 일치함을 확인했다.
+  - 규칙 초안(`auto_type`): function 396, other 189, part 127, location 39, negation 28. `query_type`은 아직 `auto_type`을 그대로 복사한 상태이고, 사람 검수 전이다.
+  - 초안 sha256 `6451ed1100e98a95…`. 이 값은 검수 전 초안의 것이고, 평가 전에 최종 `labels.csv`의 sha256을 따로 적어야 한다.
+  - 교차 라벨용 `outputs/test/labels_second100.csv`: TEST_PLAN 5절 명령 그대로(seed 0), 100행, 열은 `image_id`, `query`, `is_sentence`. sha256 `524b3c2e9b1ccff3…`.
+  - 두 파일은 `outputs/` 아래라 git에 없다. 팀원에게는 따로 전달한다.
+- 보고서 한계 절에 넣을 문장. Qwen 입력이 이미지와 query 둘 다임을 `rewrite/backends.py`에서 확인했다.
+  > 방법 B의 Qwen2.5-VL은 query와 함께 이미지를 입력받아 noun phrase를 만들기 때문에, B − A의 차이에는 query를 짧은 phrase로 바꾼 효과와 MLLM이 이미지를 보고 대상을 찾아낸 효과가 섞여 있으며, 이 실험만으로는 두 효과를 분리할 수 없다(B와 C는 같은 phrase를 쓰므로 주 비교인 C − B에는 영향이 없다).
+  - 두 효과를 나누려면 이미지 없이 query만 넣는 B′를 돌려야 한다. 돌리지 않았고 숫자도 없다. 돌린다면 TEST_PLAN 7절에 따라 탐색 분석으로 표시한다.
+- 남은 일: 팀원3의 `query_type` 검수, 다른 팀원의 교차 라벨 100장, κ 계산과 합의, 최종 `labels.csv` sha256 기록, 그다음 test 평가.
+
 ### 2026-12-07 · claude/stratified-bootstrap · Claude · 보조 비교용 층화 bootstrap
 - 한 일:
   - `eval/bootstrap.py`에 `stratified_bootstrap_delta_diff` 추가. 기존 함수는 그대로다.
