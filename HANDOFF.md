@@ -10,6 +10,16 @@
 
 ## 기록
 
+### 2026-12-14 · claude/test-labels-reviewed · 팀원3 라벨, Claude 확인 · test 유형 라벨 1차 검수본
+- 받은 것: 팀원3이 `query_type`을 직접 검수한 779행(사용자가 전달한 내용). xlsx와 csv 두 파일이 왔고 라벨·note가 완전히 같다. 교차 라벨은 아직 없다.
+- 로컬 Mac의 `outputs/test/labels.csv`에 넣었다. **교차 라벨·합의 전** sha256: `ba6add117ff8508fe32aeb3c20490d7faf65c4e1dd32904d8a9e0dc2c13cd97a`. 규칙 초안은 `labels_draft_auto.csv`로 남겼다.
+- 확인한 것: image_id·query·`auto_type`이 초안과 모두 같다. 중복, 빈 라벨, 잘못된 유형 이름 없음. 초안에서 238행이 바뀌었다(other → function 134행이 가장 많다).
+  - 분포: function 601, part 98, other 60, location 11, negation 9. negation은 10장 미만이라 숫자만 적는다.
+- 주의: `note`의 `type_2`가 `query_type`보다 우선순위가 높은 행이 107개다(function에 part 41, location 34, negation 2 / other에 function 23 등 29 / location에 part 1). 5절의 우선순위를 글자 그대로 적용하면 유형이 바뀔 행이다. "부분일 수도"처럼 애매해서 보조로 적은 경우가 많고, val 라벨에도 200행 중 21행 있다. 바꾸지 않았다. 유지할지는 사람이 평가 전에 정한다.
+- 확인 못 한 것: 라벨러가 예측 mask·IoU를 보지 않았는지는 파일로 확인할 수 없다.
+- 교차 라벨용 빈 시트 `outputs/test/labels_second100_blank.xlsx`를 만들었다(`labels_second100.csv`와 같은 100장, 같은 순서). 팀원3이 아닌 사람이 `labels.csv`를 보지 않고 채운다.
+- 남은 일: 교차 라벨 100장 → 합의 전 일치율·κ → 합의 → 최종 `labels.csv` sha256 기록 → test 평가. test 평가는 아직 돌리지 않았다.
+
 ### 2026-12-09 · claude/report-notes · Claude · test 라벨 초안과 보고서 한계 문장
 - test 라벨 초안 (사람이 test.zip을 받고, Claude가 로컬 Mac에서 실행):
   - `python -m data.prepare_reasonseg --zips ~/Downloads/test.zip --out datasets/ReasonSeg` → 779쌍.
