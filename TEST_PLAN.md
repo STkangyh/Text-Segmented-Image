@@ -73,7 +73,7 @@ B − A와 C_val − A도 같은 방식으로 표에 넣는다. 다만 이 두 �
   - **mask 검사 대상**: `eval.check_masks`는 기본으로 A·B·C만 보므로 `--method C_val`을 붙여 A·B·C·C_val을 모두 검사한다.
   - **우선순위와 어긋나는 107행 유지**: `note`의 `type_2`가 `query_type`보다 우선순위가 높은 107행은 고치지 않는다. `type_2`는 "부분일 수도"처럼 가능성을 적은 보조 메모로 보고, 5절의 우선순위는 라벨러가 두 유형이 모두 확실히 걸린다고 판단할 때 쓴다고 해석한다. val 라벨(200행 중 21행)과 같은 관행이다. 사람이 정했다.
   - **교차 라벨 기준 설명 차이**: 교차 라벨러(X1, X2)에게 기준을 설명할 때 function에 "상황 추론"을 넣었다. 5절과 `eval/label_queries.py`에는 "용도·상식"만 있다. 첫 라벨러(팀원3)는 이 설명 없이 매겼다. 보고서 한계에 적는다.
-  - **blind 확인**: 교차 라벨러가 팀원3의 파일을 보지 않았는지, 팀원3이 test mask·IoU를 보지 않았는지는 확인 못 함. 기록상 leakage를 보여 주는 근거는 없다.
+  - **blind 확인**: 라벨러 세 명(팀원3, X1, X2)이 모두 blind였다고 팀이 확인했다(2026-12-15, 사용자 전달). 교차 라벨러는 팀원3의 라벨을 보지 않았고, 라벨러는 test 예측 mask·IoU를 보지 않았다.
   - **코드 수정**(출력 검사만, 계산식은 그대로): `eval/check_masks.py`가 PNG·mode L 여부를 검사한다. `eval/evaluate.py`·`eval/label_queries.py`가 labels의 image_id를 문자열로 읽는다. `eval/subset_diff.py`가 중복 행, 라벨 누락, 두 방법의 이미지 집합 차이를 에러로 막고, `subset_diffs.csv`를 반올림하지 않는다.
   - **읽는 법**: `eval.evaluate`의 `*` 표시는 계획에 없는 유형별 비교와 cIoU에도 붙는다. 결론은 3절(전체 C_val − B gIoU 95% CI)과 4절(`subset_diffs.csv`의 97.5% CI, `judged`, `differs`)로만 낸다.
 

@@ -16,7 +16,7 @@
   1. `check_masks`가 C_val을 빼먹는다 → test에서는 `--method A --method B --method C --method C_val`로 돌린다.
   2. `--set eval.pairs`는 필요하지만 1절 문구와 충돌한다 → 실행상 예외로 6절에 적었다.
   3. 우선순위와 어긋나는 107행 → **유지**(사람이 결정). 해석은 6절.
-  4. blind 확인과 기준 설명 차이 → blind 여부는 확인 못 함으로 기록. "상황 추론" 설명 차이는 6절과 보고서 한계에 적는다.
+  4. blind 확인과 기준 설명 차이 → 라벨러 세 명 모두 blind였다고 팀이 확인했다(사용자 전달). "상황 추론" 설명 차이는 6절과 보고서 한계에 적는다.
 - 권장 3건 반영:
   - `check_masks`가 PNG·mode L·uint8을 검사한다. 예전 검사는 palette PNG(index 255 = 검정)를 통과시켰는데, `load_mask`에서는 배경으로 읽혔다. 재현해서 확인했다.
   - labels의 image_id를 문자열로 읽는다(`evaluate`, `label_queries`).
@@ -48,7 +48,7 @@
   - `labels_second100_X1.xlsx` (`827ef90a…`)
   - `labels_second100_X2.xlsx` (`9873af91…`)
   - `labels_draft_auto.csv`
-- 확인 못 한 것: X1·X2가 팀원3의 파일을 보지 않았는지는 확인 못 함(사람에게 물어봄, 답 전). X1의 note 표현("상황 판단", "비유", "비교")이 팀원3과 비슷하다.
+- blind 확인: 이 항목을 쓸 때는 답을 받기 전이었다. 같은 날 팀이 확인했다(사용자 전달): X1·X2는 팀원3의 파일을 보지 않았고, 라벨러는 test 예측을 보지 않았다. X1의 note 표현("상황 판단", "비유", "비교")이 팀원3과 비슷한 것은 Claude의 기준 설명에서 왔을 수 있다.
 - 남은 일: test 평가. `eval.check_masks` → `eval.evaluate --split test` → `eval.subset_diff --split test`. 예측 mask는 `~/Downloads/tsi_test_outputs.tgz`에 있다.
 
 ### 2026-12-14 · claude/test-labels-reviewed · 팀원3 라벨, Claude 확인 · test 유형 라벨 1차 검수본
