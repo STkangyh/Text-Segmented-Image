@@ -10,6 +10,40 @@
 
 ## 기록
 
+### 2026-12-15 · claude/test-eval-results · Claude 실행 (로컬 Mac, GPU 없음) · test 평가 결과
+- 실행 commit `e853b4a2885d2edcf7e54eb8980db0b1784e1b17`(main). 입력:
+  - `tsi_test_outputs.tgz`의 masks(A, B, C, C_val 각 779장)와 `rewrites.json`. sha256 `d17d8b6e…`, Downloads의 `rewrites.json`과 같다.
+  - `labels.csv` sha256 `3a92e1ed…`. 12-15 기록과 같다.
+- 실행 (TEST_PLAN 1·6절 그대로):
+  1. `eval.check_masks --split test --method A --method B --method C --method C_val` → 네 폴더 모두 OK. 779/779, 누락 0, 크기·형식(PNG, mode L, 0/255) 통과. B·C·C_val digest `5bef30cca09c`.
+  2. `eval.evaluate --split test --method A --method B --method C_val --set 'eval.pairs=[[B,A],[C_val,B],[C_val,A]]'` → 경고 없음(resize 0, 라벨 누락 0, missing 0).
+  3. `eval.subset_diff --split test`.
+- **주 비교 (3절)**: 전체 779장 C_val − B gIoU **−45.2 [−47.9, −42.8]**. CI 상한이 0보다 작으므로 "같은 noun phrase를 줬을 때 DAAM은 SAM 3보다 gIoU가 낮다". val은 −42.6 [−47.4, −37.5]였다.
+- 설명용 (3절):
+
+  | 방법 | gIoU (95% CI) | cIoU (95% CI) |
+  |---|---|---|
+  | A | 32.0 [29.3, 34.5] | 25.6 [21.3, 29.8] |
+  | B | 68.3 [65.9, 70.6] | 63.4 [57.1, 69.2] |
+  | C_val | 23.0 [21.4, 24.7] | 25.4 [21.8, 28.4] |
+
+  - B − A: gIoU +36.3 [33.3, 39.6].
+  - C_val − A: gIoU −8.9 [−11.4, −6.4].
+- **보조 비교 (4절, 97.5% CI로 판단)**:
+
+  | 비교 | 점추정 | 95% CI | 97.5% CI | 판단 |
+  |---|---|---|---|---|
+  | Δ(function, n=600) − Δ(part, n=99) | −7.61 (−47.79 − (−40.18)) | [−16.13, 0.75] | [−17.45, 2.25] | 차이를 확인하지 못함 |
+  | Δ(short, n=189) − Δ(long, n=590) | −0.23 (−45.41 − (−45.17)) | [−5.90, 5.75] | [−6.53, 6.17] | 차이를 확인하지 못함 |
+
+  - 유형 × 길이: function 492 long / 108 short, part 80 / 19, other 14 / 46, location 4 / 7, negation 0 / 9.
+- 그 밖의 숫자는 모두 탐색 결과(7절)다. 유형별 표, cIoU, `diffs.csv`의 `*` 표시가 여기에 해당한다. negation은 9장이라 숫자만 적는다.
+- 결과 위치: 로컬 `outputs/test/results/`(`results.csv`, `diffs.csv`, `per_image.csv`, `subset_diffs.csv`, `type_by_length.csv`, `figures/`). git 밖이다.
+- 계획에서 벗어난 것: 없음(6절에 적은 예외 그대로).
+- 남은 일:
+  - `outputs/test/`(results, masks, labels 파일)를 팀 Drive에 백업.
+  - 보고서에 결과와 한계를 쓴다. 한계: B − A에 이미지 입력 효과가 섞임(12-09), 교차 라벨 기준 설명 차이(12-15).
+
 ### 2026-12-15 · claude/pre-test-eval-fixes · Claude 수정, Codex 리뷰 · test 평가 직전 점검
 - Codex(gpt-6.1-sol high, 읽기 전용) 리뷰를 받았다. 판정: "고친 뒤 진행". 주 비교, 층화 bootstrap, LISA 정의, digest 검사, 최종 라벨 sha256은 계획과 맞다고 확인했다. Codex는 test 평가를 돌리지 않았고 test mask도 열지 않았다.
 - 차단 4건 처리 (자세한 내용은 TEST_PLAN 6절):
