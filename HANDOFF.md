@@ -22,6 +22,7 @@
   - labels의 image_id를 문자열로 읽는다(`evaluate`, `label_queries`).
   - `subset_diff`가 중복 행, 라벨 누락, 두 방법의 이미지 집합 차이를 에러로 막는다. `subset_diffs.csv`는 반올림하지 않는다.
 - 테스트: `tests/test_pre_test_checks.py`(palette PNG 거부), `tests/test_subset_diff.py`에 3개 추가. `python -m pytest`: 121 passed, 1 skipped.
+- Codex 재검토(같은 모델, 읽기 전용): "평가 진행 가능". 남은 차단·권장 없음.
 - 남은 일: main merge 후 test 평가.
   1. `tsi_test_outputs.tgz`의 masks와 rewrites.json을 `outputs/test/`로 옮긴다.
   2. `check_masks`(C_val 포함) → `evaluate`(pair 지정) → `subset_diff`.
