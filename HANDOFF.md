@@ -10,6 +10,30 @@
 
 ## 기록
 
+### 2026-12-15 · claude/test-labels-final · 사람 라벨, Claude 계산 · test 교차 라벨과 최종 labels.csv
+- 교차 라벨: 팀원3이 아닌 두 명(X1, X2)이 `labels_second100.csv`의 100장(seed 0)을 따로 매겼다. TEST_PLAN은 한 명을 계획했는데 두 명에게 부탁해서 셋이 되었다. 두 파일 모두 100장 ID·query가 목록과 같다.
+- 합의 전 일치도 (`query_type` 기준, R3 = 팀원3):
+
+  | 쌍 | 일치 | Cohen's κ |
+  |---|---|---|
+  | R3 – X1 | 91/100 | 0.760 |
+  | R3 – X2 | 87/100 | 0.728 |
+  | X1 – X2 | 80/100 | 0.562 |
+  | 셋 | 79/100 전원 일치 | Fleiss κ 0.677 |
+
+  - 갈린 21행은 모두 2 대 1이다. 소수 쪽은 X2 12행, X1 8행, R3 1행.
+  - 갈린 유형: ① 상황 판단 query("the winner of this game" 등)의 other / function 경계, 라벨러마다 일관되지 않다. ② "where" 질문의 location / function(X2만 location, 4행). ③ 부분인지 애매한 것(로고, 시간 표시부, salad 재료)의 part / function.
+  - 영향 가능성: Claude가 교차 라벨러에게 기준을 설명할 때 function에 "상황 추론"을 넣었다. 원래 문서에는 "용도·상식"만 있다. X1의 상황 판단 → function은 이 설명의 영향일 수 있다.
+- 합의(사람이 결정, 2026-12-15): 100장은 **다수결**. 바뀐 행은 1행이다. `1415494775_d0be78c418_o`(chicken salad 재료) function → part, note에 표시했다. 나머지 679장은 R3 그대로.
+- 최종 `outputs/test/labels.csv` sha256 **`3a92e1ed2f22338a63237f79b8703a33d4464471d1bd2f32bd982361ab85a82a`**. 분포: function 600, part 99, other 60, location 11, negation 9. 합의 전과의 차이는 위 1행과 파일 끝 줄바꿈뿐이다.
+- 로컬 `outputs/test/`에 보관 (git 밖):
+  - `labels_r3_preconsensus.csv` (`ba6add11…`)
+  - `labels_second100_X1.xlsx` (`827ef90a…`)
+  - `labels_second100_X2.xlsx` (`9873af91…`)
+  - `labels_draft_auto.csv`
+- 확인 못 한 것: X1·X2가 팀원3의 파일을 보지 않았는지는 확인 못 함(사람에게 물어봄, 답 전). X1의 note 표현("상황 판단", "비유", "비교")이 팀원3과 비슷하다.
+- 남은 일: test 평가. `eval.check_masks` → `eval.evaluate --split test` → `eval.subset_diff --split test`. 예측 mask는 `~/Downloads/tsi_test_outputs.tgz`에 있다.
+
 ### 2026-12-14 · claude/test-labels-reviewed · 팀원3 라벨, Claude 확인 · test 유형 라벨 1차 검수본
 - 받은 것: 팀원3이 `query_type`을 직접 검수한 779행(사용자가 전달한 내용). xlsx와 csv 두 파일이 왔고 라벨·note가 완전히 같다. 교차 라벨은 아직 없다.
 - 로컬 Mac의 `outputs/test/labels.csv`에 넣었다. **교차 라벨·합의 전** sha256: `ba6add117ff8508fe32aeb3c20490d7faf65c4e1dd32904d8a9e0dc2c13cd97a`. 규칙 초안은 `labels_draft_auto.csv`로 남겼다.
