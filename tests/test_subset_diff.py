@@ -89,3 +89,26 @@ def test_missing_method_raises(tmp_path):
     per = _per_image(tmp_path)
     with pytest.raises(ValueError):
         compare(per[per.method != "C_val"], n_boot=10)
+
+
+def test_duplicate_rows_are_rejected(tmp_path):
+    _per_image(tmp_path)
+    per = pd.read_csv(tmp_path / "per_image.csv", dtype={"image_id": str})
+    pd.concat([per, per.iloc[[0]]]).to_csv(tmp_path / "per_image.csv", index=False)
+    with pytest.raises(ValueError, match="두 번 이상"):
+        load_inputs(tmp_path / "per_image.csv", tmp_path / "labels.csv")
+
+
+def test_unlabeled_image_is_an_error(tmp_path):
+    _per_image(tmp_path)
+    lab = pd.read_csv(tmp_path / "labels.csv", dtype={"image_id": str})
+    lab[lab.image_id != "003"].to_csv(tmp_path / "labels.csv", index=False)
+    with pytest.raises(ValueError, match="labels.csv에 없는"):
+        load_inputs(tmp_path / "per_image.csv", tmp_path / "labels.csv")
+
+
+def test_method_id_sets_must_match(tmp_path):
+    per = _per_image(tmp_path)
+    drop = (per.method == "B") & (per.image_id == "000")
+    with pytest.raises(ValueError, match="이미지 집합"):
+        compare(per[~drop], n_boot=10)

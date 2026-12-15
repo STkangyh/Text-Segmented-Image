@@ -10,6 +10,22 @@
 
 ## 기록
 
+### 2026-12-15 · claude/pre-test-eval-fixes · Claude 수정, Codex 리뷰 · test 평가 직전 점검
+- Codex(gpt-6.1-sol high, 읽기 전용) 리뷰를 받았다. 판정: "고친 뒤 진행". 주 비교, 층화 bootstrap, LISA 정의, digest 검사, 최종 라벨 sha256은 계획과 맞다고 확인했다. Codex는 test 평가를 돌리지 않았고 test mask도 열지 않았다.
+- 차단 4건 처리 (자세한 내용은 TEST_PLAN 6절):
+  1. `check_masks`가 C_val을 빼먹는다 → test에서는 `--method A --method B --method C --method C_val`로 돌린다.
+  2. `--set eval.pairs`는 필요하지만 1절 문구와 충돌한다 → 실행상 예외로 6절에 적었다.
+  3. 우선순위와 어긋나는 107행 → **유지**(사람이 결정). 해석은 6절.
+  4. blind 확인과 기준 설명 차이 → blind 여부는 확인 못 함으로 기록. "상황 추론" 설명 차이는 6절과 보고서 한계에 적는다.
+- 권장 3건 반영:
+  - `check_masks`가 PNG·mode L·uint8을 검사한다. 예전 검사는 palette PNG(index 255 = 검정)를 통과시켰는데, `load_mask`에서는 배경으로 읽혔다. 재현해서 확인했다.
+  - labels의 image_id를 문자열로 읽는다(`evaluate`, `label_queries`).
+  - `subset_diff`가 중복 행, 라벨 누락, 두 방법의 이미지 집합 차이를 에러로 막는다. `subset_diffs.csv`는 반올림하지 않는다.
+- 테스트: `tests/test_pre_test_checks.py`(palette PNG 거부), `tests/test_subset_diff.py`에 3개 추가. `python -m pytest`: 121 passed, 1 skipped.
+- 남은 일: main merge 후 test 평가.
+  1. `tsi_test_outputs.tgz`의 masks와 rewrites.json을 `outputs/test/`로 옮긴다.
+  2. `check_masks`(C_val 포함) → `evaluate`(pair 지정) → `subset_diff`.
+
 ### 2026-12-15 · claude/test-labels-final · 사람 라벨, Claude 계산 · test 교차 라벨과 최종 labels.csv
 - 교차 라벨: 팀원3이 아닌 두 명(X1, X2)이 `labels_second100.csv`의 100장(seed 0)을 따로 매겼다. TEST_PLAN은 한 명을 계획했는데 두 명에게 부탁해서 셋이 되었다. 두 파일 모두 100장 ID·query가 목록과 같다.
 - 합의 전 일치도 (`query_type` 기준, R3 = 팀원3):

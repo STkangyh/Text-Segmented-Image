@@ -27,15 +27,19 @@ CIS = (0.95, 0.975)   # 97.5% = Bonferroni (0.05 / 비교 2개)
 
 def load_inputs(per_image_path, labels_path) -> pd.DataFrame:
     per = pd.read_csv(per_image_path, dtype={"image_id": str})
+    if per.duplicated(["method", "image_id"]).any():
+        raise ValueError(f"{per_image_path} 에 같은 (method, image_id) 행이 두 번 이상 있습니다")
+    if per.groupby("image_id")["is_sentence"].nunique().gt(1).any():
+        raise ValueError(f"{per_image_path} 에서 같은 이미지의 is_sentence 가 방법마다 다릅니다")
     lab = pd.read_csv(labels_path, dtype={"image_id": str}, keep_default_na=False)
     if lab["image_id"].duplicated().any():
         raise ValueError(f"{labels_path} 에 중복된 image_id 가 있습니다")
     ids = per["image_id"].unique()
     unlabeled = sorted(set(ids) - set(lab["image_id"]))
     if unlabeled:
-        print(f"[warn] labels.csv에 없는 이미지 {len(unlabeled)}개 → 유형 비교에서 제외")
+        raise ValueError(f"labels.csv에 없는 이미지 {len(unlabeled)}개 (예: {unlabeled[:3]}). 라벨을 먼저 채운다")
     per = per.merge(lab[["image_id", "query_type"]], on="image_id", how="left")
-    per["length"] = per["is_sentence"].map(lambda v: "long" if str(v) == "True" else "short")
+    per["length"] = per["is_sentence"].map(lambda v: "long" if str(v).lower() == "true" else "short")
     return per
 
 
@@ -53,6 +57,10 @@ def compare(per: pd.DataFrame, a: str = "C_val", b: str = "B", n_boot: int = 100
     for m in (a, b):
         if m not in set(per["method"]):
             raise ValueError(f"per_image.csv 에 {m} 결과가 없습니다")
+    ids_a = set(per.loc[per["method"] == a, "image_id"])
+    ids_b = set(per.loc[per["method"] == b, "image_id"])
+    if ids_a != ids_b:
+        raise ValueError(f"{a}와 {b}의 이미지 집합이 다릅니다 ({len(ids_a ^ ids_b)}개 차이)")
     base = per[per["method"] == a]
     rows = []
     for name, col, xv, yv in COMPARISONS:
@@ -88,10 +96,10 @@ def format_table(res: pd.DataFrame) -> str:
         verdict = (("다르다" if r["differs"] else "차이를 확인하지 못함") if r["judged"]
                    else f"판단 안 함 (n<{MIN_N_FOR_SIG})")
         lines.append(
-            f"  {r['comparison']}: Δ({r['x']}, n={r['n_x']}) {r['delta_x']:.1f}"
-            f" − Δ({r['y']}, n={r['n_y']}) {r['delta_y']:.1f} = {r['diff']:.1f}"
-            f"  95% [{r['ci950_lo']:.1f}, {r['ci950_hi']:.1f}]"
-            f"  97.5% [{r['ci975_lo']:.1f}, {r['ci975_hi']:.1f}]  → {verdict}")
+            f"  {r['comparison']}: Δ({r['x']}, n={r['n_x']}) {r['delta_x']:.2f}"
+            f" − Δ({r['y']}, n={r['n_y']}) {r['delta_y']:.2f} = {r['diff']:.2f}"
+            f"  95% [{r['ci950_lo']:.2f}, {r['ci950_hi']:.2f}]"
+            f"  97.5% [{r['ci975_lo']:.2f}, {r['ci975_hi']:.2f}]  → {verdict}")
     return "\n".join(lines)
 
 
@@ -108,7 +116,7 @@ def main():
     res = compare(per, args.a, args.b, n_boot=ecfg["n_bootstrap"], seed=ecfg["seed"])
     tab = type_by_length(per, args.a)
     out.mkdir(parents=True, exist_ok=True)
-    res.round(2).to_csv(out / "subset_diffs.csv", index=False)
+    res.to_csv(out / "subset_diffs.csv", index=False)   # 반올림하지 않는다 (0 근처 CI 판정과 어긋나 보이지 않게)
     tab.to_csv(out / "type_by_length.csv")
     print(format_table(res))
     print("\n유형 × 길이 (이미지 수)\n" + tab.to_string())

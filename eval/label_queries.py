@@ -67,7 +67,7 @@ def main():
     args = ap.parse_args()
     cfg = config_from_args(args)
     out = Path(cfg["paths"]["labels"])
-    existing = pd.read_csv(out, keep_default_na=False) if out.exists() else None
+    existing = pd.read_csv(out, dtype={"image_id": str}, keep_default_na=False) if out.exists() else None
     df = build_labels(list(dataset_from_config(cfg)), existing)
     bad = set(df["query_type"]) - set(QUERY_TYPES)
     if bad:

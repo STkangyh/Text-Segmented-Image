@@ -68,6 +68,14 @@ B − A와 C_val − A도 같은 방식으로 표에 넣는다. 다만 이 두 �
 
 - 2026-12-07 · `eval/bootstrap.py`에 `stratified_bootstrap_delta_diff`를 **추가**하고 `eval/subset_diff.py`를 새로 만들었다. 4절에서 미리 계획한 스크립트이고, 기존 함수(`bootstrap_ci`, `paired_bootstrap_diff`)는 바꾸지 않았으므로 주 비교 계산에는 영향이 없다. test 평가 전, test 결과를 보지 않은 상태에서 작성했다. 계획과 달라진 것은 아니며 2절 규칙에 따라 기록만 한다.
 - 2026-12-15 · 교차 라벨을 한 명이 아니라 **두 명**이 따로 매겼다(두 명에게 부탁해서). 합의 전 κ를 세 쌍 모두와 Fleiss κ로 보고하고, 100장의 불일치는 **다수결**로 정했다(1행 변경). test 예측·평가 결과를 보기 전에 정했다. 자세한 값은 HANDOFF 2026-12-15 항목.
+- 2026-12-15 · test 평가 전, 결과를 보지 않은 상태에서 다음을 정했다. Codex(gpt-6.1-sol high) 읽기 전용 리뷰의 지적을 반영했다.
+  - **`eval.pairs` 지정**: `--set 'eval.pairs=[[B,A],[C_val,B],[C_val,A]]'`로 돌린다. 기본 pair는 C를 가리켜서, 이 지정이 없으면 1·3절에 고정한 C_val − B가 계산되지 않는다. 1절의 "`--set`으로 덮어쓰지 않는다"에 대한 실행상 예외다. 비교 대상·방향, 모델 설정, threshold, bootstrap 횟수·CI·seed는 바꾸지 않는다. val 평가도 같은 지정으로 돌렸다.
+  - **mask 검사 대상**: `eval.check_masks`는 기본으로 A·B·C만 보므로 `--method C_val`을 붙여 A·B·C·C_val을 모두 검사한다.
+  - **우선순위와 어긋나는 107행 유지**: `note`의 `type_2`가 `query_type`보다 우선순위가 높은 107행은 고치지 않는다. `type_2`는 "부분일 수도"처럼 가능성을 적은 보조 메모로 보고, 5절의 우선순위는 라벨러가 두 유형이 모두 확실히 걸린다고 판단할 때 쓴다고 해석한다. val 라벨(200행 중 21행)과 같은 관행이다. 사람이 정했다.
+  - **교차 라벨 기준 설명 차이**: 교차 라벨러(X1, X2)에게 기준을 설명할 때 function에 "상황 추론"을 넣었다. 5절과 `eval/label_queries.py`에는 "용도·상식"만 있다. 첫 라벨러(팀원3)는 이 설명 없이 매겼다. 보고서 한계에 적는다.
+  - **blind 확인**: 교차 라벨러가 팀원3의 파일을 보지 않았는지, 팀원3이 test mask·IoU를 보지 않았는지는 확인 못 함. 기록상 leakage를 보여 주는 근거는 없다.
+  - **코드 수정**(출력 검사만, 계산식은 그대로): `eval/check_masks.py`가 PNG·mode L 여부를 검사한다. `eval/evaluate.py`·`eval/label_queries.py`가 labels의 image_id를 문자열로 읽는다. `eval/subset_diff.py`가 중복 행, 라벨 누락, 두 방법의 이미지 집합 차이를 에러로 막고, `subset_diffs.csv`를 반올림하지 않는다.
+  - **읽는 법**: `eval.evaluate`의 `*` 표시는 계획에 없는 유형별 비교와 cIoU에도 붙는다. 결론은 3절(전체 C_val − B gIoU 95% CI)과 4절(`subset_diffs.csv`의 97.5% CI, `judged`, `differs`)로만 낸다.
 
 ## 7. 이 문서에 없는 분석
 
@@ -77,4 +85,5 @@ B − A와 C_val − A도 같은 방식으로 표에 넣는다. 다만 이 두 �
 
 - [x] 4절의 층화 bootstrap 스크립트(`eval/subset_diff.py`)와 테스트(`tests/test_subset_diff.py`). val 점추정: 유형 −14.80, 길이 −2.85 (위 표의 −2.9는 반올림한 Δ끼리 뺀 값이라 0.05 차이). 2026-12-07.
 - [x] test 유형 라벨과 교차 라벨 100장, κ 기록. 2026-12-15, HANDOFF 참고.
-- [x] 서버 실행 commit과 `labels.csv` sha256을 HANDOFF에 기록. 실행 commit은 2026-12-06 항목, 최종 sha256은 2026-12-15 항목.
+- [x] 서버 실행 commit과 `labels.csv` sha256을 HANDOFF에 기록.
+- [x] test 평가 전 Codex 리뷰와 그 지적 반영(6절 2026-12-15 두 번째 항목). 실행 commit은 2026-12-06 항목, 최종 sha256은 2026-12-15 항목.
