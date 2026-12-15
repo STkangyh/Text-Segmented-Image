@@ -1,8 +1,10 @@
 """받은 mask 폴더가 팀 규칙을 지키는지 확인 (eval 전에 실행).
 
 python -m eval.check_masks --method A --method B --method C --split val
+python -m eval.check_masks --method A --method B --method C --method C_val --split test
 
-검사: 파일 개수 / 누락 ID / 이미지와 크기 일치 / 값이 0·255 뿐인지 / 빈 mask 비율 / _run.json 존재
+검사: 파일 개수 / 누락 ID / PNG·8-bit grayscale(mode L)인지 / 이미지와 크기 일치 / 값이 0·255 뿐인지 /
+빈 mask 비율 / _run.json 존재. --method 를 안 주면 eval.methods(A, B, C)만 본다. C_val은 따로 지정한다.
 """
 from __future__ import annotations
 
@@ -26,12 +28,16 @@ def check_method(cfg: dict, method: str, samples) -> list[str]:
     files = {p.stem: p for p in d.glob("*.png") if ".tmp" not in p.name}
     missing = sorted(set(expected) - set(files))
     extra = sorted(set(files) - set(expected))
-    n_bad_size = n_bad_val = n_empty = 0
+    n_bad_size = n_bad_val = n_bad_fmt = n_empty = 0
     for iid, p in files.items():
         if iid not in expected:
             continue
-        arr = np.array(Image.open(p))
-        if arr.ndim != 2:
+        with Image.open(p) as im:
+            if im.format != "PNG" or im.mode != "L":   # palette·16-bit PNG는 load_mask에서 값이 달라질 수 있다
+                n_bad_fmt += 1
+                continue
+            arr = np.array(im)
+        if arr.ndim != 2 or arr.dtype != np.uint8:
             n_bad_val += 1
             continue
         if arr.shape != expected[iid].size_hw:
@@ -47,6 +53,8 @@ def check_method(cfg: dict, method: str, samples) -> list[str]:
         problems.append(f"누락 {len(missing)}개 (예: {missing[:3]})")
     if n_bad_size:
         problems.append(f"원본 이미지와 크기가 다른 mask {n_bad_size}개")
+    if n_bad_fmt:
+        problems.append(f"8-bit grayscale PNG(mode L)가 아닌 mask {n_bad_fmt}개")
     if n_bad_val:
         problems.append(f"grayscale 0/255 가 아닌 mask {n_bad_val}개")
     run = d / "_run.json"

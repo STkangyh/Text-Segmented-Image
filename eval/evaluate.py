@@ -166,7 +166,7 @@ def run_evaluation(cfg: dict, methods: list[str] | None = None,
 
     samples = list(dataset_from_config(cfg))
     labels_path = Path(cfg["paths"]["labels"])
-    labels = pd.read_csv(labels_path, keep_default_na=False) if labels_path.exists() else None
+    labels = pd.read_csv(labels_path, dtype={"image_id": str}, keep_default_na=False) if labels_path.exists() else None
     if labels is None:
         print(f"[info] {labels_path} 없음 → 유형별 집계 생략 (python -m eval.label_queries 로 생성)")
 
