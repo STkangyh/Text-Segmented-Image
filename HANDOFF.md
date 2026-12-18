@@ -10,6 +10,12 @@
 
 ## 기록
 
+### 2026-12-18 · claude/readme-reproduce · Claude (로컬 Mac, GPU 없음) · README 재현 방법 절
+- 한 일: README에 "재현 방법 (제출용)" 절을 넣었다(환경, 모델과 설정, 실행 순서, 코드와 같이 낼 파일). "환경 기록" 표도 채웠다. 제출할 때 Docker image는 내지 않고 Dockerfile로 대신한다는 내용이다.
+- 값의 출처: 로컬 `outputs/test/masks/{A,B,C,C_val}/_run.json`, `outputs/test/rewrites.json` meta, `astrago/Dockerfile`, `astrago/README.md`. greedy decoding은 `rewrite/backends.py`의 `do_sample=False`로 확인했다.
+- 확인 못 한 것: 실행 image 안의 `/opt/tsi/SAM3_REF`(Dockerfile 고정값 `31cb7e6`만 확인). `facebook/sam3`·SD 1.5 checkpoint의 HF revision은 기록이 없다. val `_run.json`은 로컬에 없어 test 기록으로 적었다.
+- pytest: 121 passed, 1 skipped.
+
 ### 2026-12-15 · claude/test-eval-results · Claude 실행 (로컬 Mac, GPU 없음) · test 평가 결과
 - 실행 commit `e853b4a2885d2edcf7e54eb8980db0b1784e1b17`(main). 입력:
   - `tsi_test_outputs.tgz`의 masks(A, B, C, C_val 각 779장)와 `rewrites.json`. sha256 `d17d8b6e…`, Downloads의 `rewrites.json`과 같다.
