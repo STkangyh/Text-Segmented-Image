@@ -10,6 +10,11 @@
 
 ## 기록
 
+### 2026-12-18 · claude/readme-submit-files · Claude (로컬 Mac, GPU 없음) · README 제출 파일 목록 보완
+- 한 일: README "재현 방법 (제출용)"에 "GPU 없이 숫자만 확인하기" 소절을 넣고, 제출 파일 목록에 `masks/{A,B,C,C_val}/`와 `heatmaps/C/`를 더했다. `/opt/tsi/SAM3_REF`를 확인하지 못했다는 문장은 Docker Hub image 빌드 기록으로 확인한 내용으로 바꿨다.
+- 확인한 것: scratch 폴더에서 test로 `check_masks` → `evaluate` → `subset_diff`를 돌려 결과 파일 4개가 `outputs/test/results/`와 바이트까지 같았다. `test_C_results.zip`의 heatmap으로 `rethreshold --split test --from-val`을 돌려 C_val mask 779장이 원래와 모두 같았고, `oracle_threshold --split test`는 oracle 31.7, pointing 313/776으로 보고서와 같았다. pytest 121 passed, 1 skipped. `smoke_member3.sh` 통과.
+- 확인 못 한 것: GPU 단계(rewrite, SAM 3, DAAM)와 `smoke_member1/2`, val 전체(로컬에 val 원본 없음), `data.prepare_reasonseg`(zip 없음).
+
 ### 2026-12-18 · claude/readme-reproduce · Claude (로컬 Mac, GPU 없음) · README 재현 방법 절
 - 한 일: README에 "재현 방법 (제출용)" 절을 넣었다(환경, 모델과 설정, 실행 순서, 코드와 같이 낼 파일). "환경 기록" 표도 채웠다. 제출할 때 Docker image는 내지 않고 Dockerfile로 대신한다는 내용이다.
 - 값의 출처: 로컬 `outputs/test/masks/{A,B,C,C_val}/_run.json`, `outputs/test/rewrites.json` meta, `astrago/Dockerfile`, `astrago/README.md`. greedy decoding은 `rewrite/backends.py`의 `do_sample=False`로 확인했다.

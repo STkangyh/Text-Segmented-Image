@@ -236,7 +236,7 @@ query 유형 (`query_type` 값):
 | transformers | 5.9.0 | 4.30.2 | |
 | 그 밖의 패키지 | sam3 0.1.0 | diffusers 0.21.2, daam 0.2.0 | |
 
-- SAM 3 공식 repo는 Dockerfile에서 commit `31cb7e624e4fe95301b1be1d4e809111593d2e45`로 고정했다. 실행한 image 안의 `/opt/tsi/SAM3_REF`를 직접 열어 확인하지는 못했다.
+- SAM 3 공식 repo는 Dockerfile에서 commit `31cb7e624e4fe95301b1be1d4e809111593d2e45`로 고정했다. Docker Hub에 있는 실행 image(`0hoooni/tsi-gpu:0.1`)의 빌드 기록에서도 이 commit으로 `sam3`를 설치하고 그 값을 `/opt/tsi/SAM3_REF`에 적은 단계를 확인했다.
 - SAM 3 checkpoint(`facebook/sam3`)와 SD 1.5 checkpoint의 Hugging Face revision은 기록하지 않았다. Qwen만 revision을 기록했다.
 
 ### 모델과 설정
@@ -286,6 +286,20 @@ python -m eval.subset_diff --split test
 
 val도 4)까지 만든 뒤 5)의 `--split test`를 `--split val`로 바꿔 평가한다. test에서 무엇을 미리 정했는지는 [TEST_PLAN.md](TEST_PLAN.md)에 있다.
 
+### GPU 없이 숫자만 확인하기
+
+제출한 파일을 아래 위치에 두면 1)~4)를 건너뛰고 5)만 돌려 보고서의 표를 다시 만들 수 있다. 정답 mask는 0)으로 만든 `datasets/ReasonSeg`에서 읽으므로 0)은 먼저 해야 한다.
+
+```text
+outputs/<split>/labels.csv
+outputs/<split>/rewrites.json
+outputs/<split>/masks/{A,B,C,C_val}/
+outputs/<split>/heatmaps/C/
+outputs/val/results/c_threshold.json
+```
+
+`rewrite.run`은 이미 있는 `rewrites.json`을 이어서 쓰므로, 이 파일을 두면 Qwen을 다시 돌리지 않는다. heatmap까지 두면 `python -m diffusion.rethreshold --split test --from-val`로 C_val mask를 다시 만들 수 있고 `python -m diffusion.oracle_threshold --split test`로 oracle 상한과 pointing 정확도를 다시 계산할 수 있다. 2026-12-18에 로컬 Mac(GPU 없음)에서 test로 확인했을 때, 5)의 결과 파일 4개와 다시 만든 C_val mask 779장이 저장된 것과 같았다.
+
 ### 코드와 같이 내야 하는 파일
 
 `outputs/`는 git에 없다. 아래 파일은 제출물에 따로 넣는다.
@@ -293,6 +307,8 @@ val도 4)까지 만든 뒤 5)의 `--split test`를 `--split val`로 바꿔 평�
 - `outputs/{val,test}/labels.csv`: 사람이 매긴 query 유형 라벨. `eval.label_queries`가 만드는 것은 keyword 규칙 초안이라 최종 라벨과 다르다. test 라벨의 sha256은 `3a92e1ed…`이다.
 - `outputs/{val,test}/rewrites.json`: Qwen 출력. GPU나 라이브러리가 다르면 같은 설정이어도 noun phrase가 달라질 수 있어서 B와 C의 숫자를 그대로 맞추려면 이 파일을 쓴다. digest는 val `4ba3488c…`, test `5bef30cc…`이다.
 - `outputs/val/results/c_threshold.json`: C_val의 threshold 0.35가 들어 있다. 4)의 test 명령이 이 파일을 읽는다.
+- `outputs/{val,test}/masks/{A,B,C,C_val}/`: 예측 mask와 각 폴더의 `_run.json`. GPU 없이 5)를 돌리려면 필요하다. 크기는 test 약 63 MB, val 약 14 MB다.
+- `outputs/{val,test}/heatmaps/C/`: 방법 C의 DAAM heatmap. C_val을 다시 만들거나 oracle·pointing 분석을 다시 할 때 쓴다. C·C_val mask와 함께 `test_C_results.zip`(약 400 MB), `val_C_results.zip`(약 90 MB)에 들어 있다.
 
 ---
 
