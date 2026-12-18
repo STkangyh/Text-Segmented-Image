@@ -21,6 +21,67 @@
 - 확인 못 한 것: 실행 image 안의 `/opt/tsi/SAM3_REF`(Dockerfile 고정값 `31cb7e6`만 확인). `facebook/sam3`·SD 1.5 checkpoint의 HF revision은 기록이 없다. val `_run.json`은 로컬에 없어 test 기록으로 적었다.
 - pytest: 121 passed, 1 skipped.
 
+### 2026-12-17 · claude/c-test-diagnosis · 팀원2 Colab 실행, Claude 작성·검증 · C test 진단과 timestep 탐색 (모두 탐색 결과)
+- TEST_PLAN 7절의 **탐색 결과**다. 주 비교·보조 비교(12-15 기록)는 바꾸지 않는다. 공식 방법 C는 DAAM + threshold 0.35(val에서 선택) 그대로다.
+- val 백업(`backup_outputs_1206.tgz`)을 받지 못해 test로 실행했다. 그래서 "설정 비교를 test에서 했다"는 점을 해석에 붙인다.
+- 실행 commit `81acb850b4967e4faf8430044a42f854c01041c3`(main). 노트북 2개, Colab:
+  - `E_test_C_analysis.ipynb` (CPU): C 진단, 실패 분류, 예시 그림
+  - `E_timestep_explore_test.ipynb` (T4): hook backend timestep 비교
+- 입력:
+  - 12-06 C test 산출물(`test_C_results`): heatmaps/C, masks/C, masks/C_val 각 779장, `rewrites.json` digest `5bef30cca09c`(B·C·C_val과 같음). `_words.jsonl` 기준 DAAM 단어 실패 0장.
+  - 이미지·GT: LISA 공개 폴더의 `test.zip` → `data.prepare_reasonseg`, 779장.
+  - 유형 라벨: `labels_r3_preconsensus.csv`(sha256 `ba6add11…`, 일치 확인)에 12-15 합의 1행(`1415494775_d0be78c418_o` function → part)을 반영. note 문구가 달라 sha256은 최종본(`3a92e1ed…`)과 다르지만, 이 라벨로 다시 계산한 유형별 gIoU 15개(A·B·C_val × 5유형)가 12-15 `results.csv`와 모두 같다.
+- 재현 확인: C_val의 이미지별 intersection·union이 `per_image_C_val.csv`와 779장 모두 같다. gIoU 23.05, cIoU 25.42.
+
+**1. C 진단 (test, 빈 GT 3장 제외 776장)**
+
+| 항목 | val (11-29 기록) | test |
+|---|---|---|
+| threshold 0.35 (val 선택) | 23.3 | 23.05 |
+| Otsu | 22.8 | 23.77 |
+| test 곡선 최고점 (보고 금지) | – | 0.4에서 23.55 |
+| oracle (이미지별 최적 threshold, 상한) | 33.2 | 31.69 (cIoU 36.19) |
+| pointing (최댓값이 GT 안) | 39.3% (77/196) | 40.3% (313/776) |
+| 기준선: 정중앙 / 무작위 픽셀 | 19.4% / 13.6% | 21.3% / 12.3% |
+
+- threshold 곡선은 0.05에서 약 13, 0.4에서 23.6, 0.95에서 약 0. 0.35는 최고점 근처(0.3~0.45)에 있다.
+
+**2. 실패 분류 (성공 기준 IoU 0.5, 최댓값 한 점으로 위치 판정)**
+
+| 분류 | 비율 (장수) | C_val 평균 IoU | 같은 이미지에서 B 성공(IoU ≥ 0.5) |
+|---|---|---|---|
+| 성공 | 12.9% (100) | 0.68 | 92.0% |
+| 범위 실패, 최적 threshold로 회복 가능 | 6.2% (48) | 0.33 | 83.3% |
+| 범위 실패, 회복 불가 | 21.3% (165) | 0.21 | 77.0% |
+| 위치 실패 (최댓값이 GT 밖) | 55.3% (429) | 0.12 | 69.0% |
+| 최댓값이 ignore 영역 | 4.4% (34) | 0.30 | 82.4% |
+
+- C가 성공하지 못한 676장 중 72.6%(491장)는 B가 같은 phrase로 성공했다. 둘 다 실패 185장(23.8%), C만 성공 8장.
+- 유형별 위치 실패: function 52.7%, part 63.6%, other 64.4% (location 11장, negation 9장은 값만). 길이별: short 67.2%, long 51.4%.
+
+**3. timestep 탐색 (hook backend, test 779장, threshold Otsu, 해상도 16+32, prompt v1 phrase)**
+
+| 설정 | gIoU | C(DAAM, Otsu) 대비 paired [95% CI] | oracle | pointing |
+|---|---|---|---|---|
+| C (DAAM, `masks/C`) | 23.8 | – | 31.7 | 40.3% |
+| hook t=50 | 25.9 | +2.1 [1.4, 3.0] | 36.5 | 45.0% |
+| hook t=100 | 26.2 | +2.4 [1.7, 3.2] | 36.8 | 46.1% |
+| hook t=300 | 26.0 | +2.2 [1.5, 3.0] | 36.9 | 47.0% |
+| hook t=500 | 25.0 | +1.3 [0.5, 2.0] | 33.8 | 43.8% |
+| hook [100, 200, 300] (repo 기본) | 26.9 | +3.2 [2.4, 4.0] | 38.4 | 50.3% |
+
+- C_val(0.35) 대비로는 +2.0~+3.9, 모두 CI가 0을 포함하지 않는다.
+- 가장 높은 설정도 B(68.3)와 41%p 이상 차이. heatmap 추출 방식이나 노이즈 단계를 바꿔도 격차는 거의 줄지 않는다.
+- hook이 DAAM보다 높은 이유는 확인하지 않았다(가설: DAAM img2img는 다시 그리는 동안 그림이 원본에서 멀어질 수 있다).
+
+- 확인한 것: 위 재현 확인, 두 노트북의 진단 계산이 같은 입력에서 같은 값을 냄, timestep 노트북의 C 재현값(23.05 / 31.69 / 313/776).
+- 확인 못 한 것: val 숫자 대조와 val에서의 timestep 비교(백업 없음). hook 실행 환경 버전은 `timestep_run_env.json`에만 있다.
+- 결과 위치: 팀원2 Google Drive `ml-project/explore_test/analysis/`, `ml-project/explore_test/timestep/` (git 밖). 그림: `test_threshold_curve.png`, `test_C_examples.png`, `timestep_examples.png`.
+- 남은 일:
+  - 노트북 2개를 `diffusion/notebooks/`에 올린다.
+  - 보고서: 방법 C 설명, C 진단·timestep 탐색 요약 (탐색 결과로 표시).
+  - val 백업과 test 전체를 팀 Drive에 백업 (12-06, 12-15 기록의 남은 일과 같음).
+
 ### 2026-12-15 · claude/test-eval-results · Claude 실행 (로컬 Mac, GPU 없음) · test 평가 결과
 - 실행 commit `e853b4a2885d2edcf7e54eb8980db0b1784e1b17`(main). 입력:
   - `tsi_test_outputs.tgz`의 masks(A, B, C, C_val 각 779장)와 `rewrites.json`. sha256 `d17d8b6e…`, Downloads의 `rewrites.json`과 같다.
