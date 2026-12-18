@@ -10,6 +10,11 @@
 
 ## 기록
 
+### 2026-12-18 · claude/handoff-pr1-followup · Claude (로컬 Mac, GPU 없음) · PR #1 merge 뒤 HANDOFF 정리
+- 한 일: 12-17 기록의 "남은 일"에서 끝난 두 항목(노트북 업로드, 보고서 요약)에 끝난 날짜와 위치를 적었다.
+- 확인한 것: PR #1을 merge하기 전에 로컬 Mac에서 `test_C_results.zip`의 heatmap과 `outputs/test/results/per_image.csv`로 12-17 기록의 test 숫자를 다시 계산했다. 정중앙 픽셀 기준선 21.3%, threshold 곡선 최고점 0.4, 실패 분류 5칸의 장수·평균 IoU·B 성공률, "C 실패 676장 중 B 성공 491장, 둘 다 실패 185장, C만 성공 8장"이 모두 같았다. 무작위 픽셀 기준선은 GT 면적 비율의 기댓값으로 계산하면 12.9%로, 기록의 12.3%와 조금 다르다. 계산 방식(무작위 추출, ignore 포함 여부)이 달라서 생긴 차이로 보인다. 보고서에는 test 무작위 값을 쓰지 않는다.
+- 확인 못 한 것: timestep 표(hook backend, GPU 필요)와 val 숫자.
+
 ### 2026-12-18 · claude/readme-submit-files · Claude (로컬 Mac, GPU 없음) · README 제출 파일 목록 보완
 - 한 일: README "재현 방법 (제출용)"에 "GPU 없이 숫자만 확인하기" 소절을 넣고, 제출 파일 목록에 `masks/{A,B,C,C_val}/`와 `heatmaps/C/`를 더했다. `/opt/tsi/SAM3_REF`를 확인하지 못했다는 문장은 Docker Hub image 빌드 기록으로 확인한 내용으로 바꿨다.
 - 확인한 것: scratch 폴더에서 test로 `check_masks` → `evaluate` → `subset_diff`를 돌려 결과 파일 4개가 `outputs/test/results/`와 바이트까지 같았다. `test_C_results.zip`의 heatmap으로 `rethreshold --split test --from-val`을 돌려 C_val mask 779장이 원래와 모두 같았고, `oracle_threshold --split test`는 oracle 31.7, pointing 313/776으로 보고서와 같았다. pytest 121 passed, 1 skipped. `smoke_member3.sh` 통과.
@@ -78,8 +83,8 @@
 - 확인 못 한 것: val 숫자 대조와 val에서의 timestep 비교(백업 없음). hook 실행 환경 버전은 `timestep_run_env.json`에만 있다.
 - 결과 위치: 팀원2 Google Drive `ml-project/explore_test/analysis/`, `ml-project/explore_test/timestep/` (git 밖). 그림: `test_threshold_curve.png`, `test_C_examples.png`, `timestep_examples.png`.
 - 남은 일:
-  - 노트북 2개를 `diffusion/notebooks/`에 올린다.
-  - 보고서: 방법 C 설명, C 진단·timestep 탐색 요약 (탐색 결과로 표시).
+  - 노트북 2개를 `diffusion/notebooks/`에 올린다. → 2026-12-18에 PR #1로 main에 들어갔다.
+  - 보고서: 방법 C 설명, C 진단·timestep 탐색 요약 (탐색 결과로 표시). → `ml 보고서 초안_수정8.docx` 4.3절과 5.5절에 넣었다. hook 수치에는 "test를 보며 설정을 탐색한 Colab 노트북 결과로, 방법 C의 공식 성능으로 보고하지 않는다"라는 단서를 붙였다.
   - val 백업과 test 전체를 팀 Drive에 백업 (12-06, 12-15 기록의 남은 일과 같음).
 
 ### 2026-12-15 · claude/test-eval-results · Claude 실행 (로컬 Mac, GPU 없음) · test 평가 결과
