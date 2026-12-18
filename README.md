@@ -25,13 +25,13 @@ common/                   config 로더, mask 저장 규칙, 이미지 단위 re
 data/                     ReasonSeg 로더, toy dataset 생성기, 데이터 확인 스크립트
 rewrite/                  [팀원1] query → noun phrase (Qwen2.5-VL) → rewrites.json
 sam3_seg/                 [팀원1] SAM 3 text prompt → masks/A, masks/B
-diffusion/                [팀원2] DAAM / 직접 hook cross-attention → masks/C (+ heatmaps/C)
+diffusion/                [팀원2] DAAM / 직접 hook cross-attention → masks/C (+ heatmaps/C), notebooks/ (test 진단·hook 탐색)
 eval/                     [팀원3] labels.csv, gIoU·cIoU, 유형별 집계, bootstrap CI, 그래프
 requirements.txt          공통 + eval (CPU)
 requirements/             역할별 GPU 환경 (버전 고정)
 notebooks/                Colab notebook (팀원1)
 astrago/                  Astrago GPU 서버용 Docker 이미지, GPU 점검, 데이터 받기, venv, tmux 실행 안내
-scripts/                  실제 모델로 5장 돌려보는 smoke test
+scripts/                  reproduce_eval.py (채점자용 원클릭 재현·검증, OS 무관) 및 smoke_member*.sh
 tests/                    pytest (가짜 mask로 metric 검증, mock backend로 전체 파이프라인 검증)
 ```
 
@@ -236,7 +236,7 @@ query 유형 (`query_type` 값):
 | transformers | 5.9.0 | 4.30.2 | |
 | 그 밖의 패키지 | sam3 0.1.0 | diffusers 0.21.2, daam 0.2.0 | |
 
-- SAM 3 공식 repo는 Dockerfile에서 commit `31cb7e624e4fe95301b1be1d4e809111593d2e45`로 고정했다. Docker Hub에 있는 실행 image(`0hoooni/tsi-gpu:0.1`)의 빌드 기록에서도 이 commit으로 `sam3`를 설치하고 그 값을 `/opt/tsi/SAM3_REF`에 적은 단계를 확인했다.
+- SAM 3 공식 repo는 Dockerfile에서 commit `31cb7e624e4fe95301b1be1d4e809111593d2e45`로 고정했다. 실행 image(`0hoooni/tsi-gpu:0.1`) 내부 `/opt/tsi/SAM3_REF`와 Docker Hub 빌드 기록 모두에서 이 commit이 그대로 기록되어 있음을 직접 확인했다.
 - SAM 3 checkpoint(`facebook/sam3`)와 SD 1.5 checkpoint의 Hugging Face revision은 기록하지 않았다. Qwen만 revision을 기록했다.
 
 ### 모델과 설정
@@ -249,6 +249,23 @@ query 유형 (`query_type` 값):
 | C_val | C의 heatmap을 다시 자름 | threshold 0.35 (val 200장에서 gIoU 기준으로 고름, `c_threshold.json`) |
 
 query는 이미지마다 첫 번째(`query_index` 0)를 쓴다. bootstrap은 1000회, seed 0이다.
+
+### 채점자용 빠른 실행 (GPU 불필요, macOS·Linux·Windows 공통)
+
+아래 명령은 `requirements.txt`만 설치하면 OS와 무관하게 실행된다.
+
+```bash
+pip install -r requirements.txt
+
+# 1) 데이터 없이 코드·전체 파이프라인 검증 (pytest + toy/mock 5장)
+python scripts/reproduce_eval.py --smoke
+
+# 2) 제출 산출물로 보고서 test 표·진단 수치 일괄 재현 (val 포함 시 --split all)
+python scripts/reproduce_eval.py --split test
+```
+
+- 대용량 산출물(`masks/`, `heatmaps/`)은 제출 패키지 또는 함께 제출한 Google Drive 링크에서 받아 `outputs/<split>/`에 두면 `check_masks` → `evaluate` → `subset_diff` → `oracle_threshold`(heatmap 존재 시)를 한 번에 실행한다.
+- 필수 파일이 빠진 경우 스크립트가 누락 경로 목록을 안내한다.
 
 ### 실행 순서
 
