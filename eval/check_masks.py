@@ -68,7 +68,9 @@ def check_method(cfg: dict, method: str, samples) -> list[str]:
         problems.append("_run.json 이 없습니다")
     errs = d / "_errors.jsonl"
     if errs.exists():
-        problems.append(f"실패 기록 {sum(1 for _ in open(errs))}건: {errs}")
+        with open(errs, "r", encoding="utf-8") as f:
+            n_errs = sum(1 for _ in f)
+        problems.append(f"실패 기록 {n_errs}건: {errs}")
     for p in problems:
         print(f"  ! {p}")
     if not problems:

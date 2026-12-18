@@ -29,7 +29,7 @@ IMAGE_EXTS = (".jpg", ".jpeg", ".png")
 
 def read_annotation(json_path: str | Path) -> dict:
     try:
-        with open(json_path, "r") as f:
+        with open(json_path, "r", encoding="utf-8") as f:
             return json.load(f)
     except UnicodeDecodeError:  # 일부 파일은 cp1252 (LISA 코드와 동일한 처리)
         with open(json_path, "r", encoding="cp1252") as f:
@@ -136,6 +136,6 @@ def dataset_from_config(cfg: dict) -> ReasonSegDataset:
     d = cfg.get("data", {})
     ids = None
     if d.get("ids_file"):
-        ids = [l.strip() for l in Path(d["ids_file"]).read_text().splitlines() if l.strip()]
+        ids = [l.strip() for l in Path(d["ids_file"]).read_text(encoding="utf-8").splitlines() if l.strip()]
     return ReasonSegDataset(cfg["paths"]["data_root"], split=d.get("split", "val"),
                             query_index=d.get("query_index", 0), limit=d.get("limit"), ids=ids)

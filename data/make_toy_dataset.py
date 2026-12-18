@@ -59,7 +59,7 @@ def main():
         for i in range(args.n):
             img, anno = make_one(rng, i)
             img.save(d / f"toy_{i:03d}.jpg", quality=95)
-            (d / f"toy_{i:03d}.json").write_text(json.dumps(anno, indent=1))
+            (d / f"toy_{i:03d}.json").write_text(json.dumps(anno, indent=1), encoding="utf-8")
     print(f"toy dataset → {Path(args.out).resolve()} ({args.n} images × {args.splits})")
 
 
