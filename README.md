@@ -219,6 +219,81 @@ query 유형 (`query_type` 값):
 - bootstrap: 이미지를 복원추출(기본 1000회) → percentile CI. 방법 간 차이는 같은 resample index를 써서(paired) 계산.
 - `diffs.csv`의 `*_sig`(CI가 0을 포함하지 않음)는 n ≥ 10인 subset에만 표시한다. 부정문처럼 작은 유형은 수치만 보고 해석에 주의.
 
+## 재현 방법 (제출용)
+
+보고서의 숫자를 처음부터 다시 만드는 순서를 적는다. Docker image는 따로 제출하지 않는다. image는 [astrago/Dockerfile](astrago/Dockerfile)로 다시 만들 수 있다. 모델 weight는 image에 들어 있지 않아서 실행할 때 Hugging Face에서 받는다.
+
+### 실제로 쓴 환경
+
+아래 값은 각 실행의 `_run.json`과 `rewrites.json` meta에 기록된 값이다.
+
+| 항목 | rewrite, A, B | C (DAAM) | 평가 |
+|---|---|---|---|
+| 실행 위치 | Astrago 서버, A100 MIG `3g.40gb` | 같은 서버 | 로컬 Mac (GPU 없음) |
+| image / 환경 | `0hoooni/tsi-gpu:0.1` (digest `sha256:ce2050909141…`) | 같은 image 안의 `daam` venv (`bash astrago/setup_venv.sh daam`) | `requirements.txt` |
+| Python | 3.12.3 | 3.10.22 | |
+| torch | 2.10.0+cu128 | 2.1.2+cu121 | |
+| transformers | 5.9.0 | 4.30.2 | |
+| 그 밖의 패키지 | sam3 0.1.0 | diffusers 0.21.2, daam 0.2.0 | |
+
+- SAM 3 공식 repo는 Dockerfile에서 commit `31cb7e624e4fe95301b1be1d4e809111593d2e45`로 고정했다. 실행한 image 안의 `/opt/tsi/SAM3_REF`를 직접 열어 확인하지는 못했다.
+- SAM 3 checkpoint(`facebook/sam3`)와 SD 1.5 checkpoint의 Hugging Face revision은 기록하지 않았다. Qwen만 revision을 기록했다.
+
+### 모델과 설정
+
+| 단계 | 모델 | 설정 |
+|---|---|---|
+| rewrite (B, C 공통) | `Qwen/Qwen2.5-VL-7B-Instruct`, revision `cc594898137f460bfe9f0759e9844b3ce807cfb5` | prompt `v1`, bfloat16, 양자화 없음, greedy, `max_new_tokens` 24, `max_pixels` 1003520 |
+| A, B | SAM 3 (official backend) | bfloat16, `score >= 0.5`인 instance의 union, 하나도 없으면 최고점 1개 |
+| C | `stable-diffusion-v1-5/stable-diffusion-v1-5` + DAAM | img2img strength 0.5, 50 steps, guidance 7.5, seed 0, float16, 512×512, 단어별 heatmap 평균 |
+| C_val | C의 heatmap을 다시 자름 | threshold 0.35 (val 200장에서 gIoU 기준으로 고름, `c_threshold.json`) |
+
+query는 이미지마다 첫 번째(`query_index` 0)를 쓴다. bootstrap은 1000회, seed 0이다.
+
+### 실행 순서
+
+Hugging Face에서 `facebook/sam3` 접근 승인을 먼저 받고 `huggingface-cli login`을 한다. 명령은 모두 repo 루트에서 실행한다.
+
+```bash
+# 0) 데이터
+python -m data.prepare_reasonseg --zips val.zip test.zip --out datasets/ReasonSeg
+
+# 1) rewrite (GPU, 기본 환경)
+python -m rewrite.run --split val
+python -m rewrite.run --split test
+
+# 2) A, B (GPU, 기본 환경)
+python -m sam3_seg.run --method A --split val
+python -m sam3_seg.run --method B --split val
+python -m sam3_seg.run --method A --split test
+python -m sam3_seg.run --method B --split test
+
+# 3) C (GPU, daam venv)
+python -m diffusion.run --split val
+python -m diffusion.run --split test
+
+# 4) threshold는 val에서만 고르고 test에는 그대로 쓴다 (GPU 불필요)
+python -m diffusion.sweep_threshold --split val
+python -m diffusion.rethreshold --split val --from-val
+python -m diffusion.rethreshold --split test --from-val
+
+# 5) 평가 (GPU 불필요)
+python -m eval.check_masks --split test --method A --method B --method C --method C_val
+python -m eval.evaluate --split test --method A --method B --method C_val \
+    --set 'eval.pairs=[[B,A],[C_val,B],[C_val,A]]'
+python -m eval.subset_diff --split test
+```
+
+val도 4)까지 만든 뒤 5)의 `--split test`를 `--split val`로 바꿔 평가한다. test에서 무엇을 미리 정했는지는 [TEST_PLAN.md](TEST_PLAN.md)에 있다.
+
+### 코드와 같이 내야 하는 파일
+
+`outputs/`는 git에 없다. 아래 파일은 제출물에 따로 넣는다.
+
+- `outputs/{val,test}/labels.csv`: 사람이 매긴 query 유형 라벨. `eval.label_queries`가 만드는 것은 keyword 규칙 초안이라 최종 라벨과 다르다. test 라벨의 sha256은 `3a92e1ed…`이다.
+- `outputs/{val,test}/rewrites.json`: Qwen 출력. GPU나 라이브러리가 다르면 같은 설정이어도 noun phrase가 달라질 수 있어서 B와 C의 숫자를 그대로 맞추려면 이 파일을 쓴다. digest는 val `4ba3488c…`, test `5bef30cc…`이다.
+- `outputs/val/results/c_threshold.json`: C_val의 threshold 0.35가 들어 있다. 4)의 test 명령이 이 파일을 읽는다.
+
 ---
 
 ## Smoke test
@@ -247,12 +322,12 @@ smoke 결과는 `outputs_smoke/`에 따로 쌓이므로 본 실험 결과와 섞
 
 | 항목 | 값 |
 |---|---|
-| GPU / CUDA | |
-| torch | |
-| transformers (팀원1) | |
-| sam3 repo commit | |
-| diffusion backend 실제 사용 | daam / hook |
-| diffusers / transformers (팀원2) | |
-| C threshold (val에서 선택) | |
+| GPU / CUDA | A100 MIG `3g.40gb` / cu128 (팀원1), cu121 (팀원2) |
+| torch | 2.10.0+cu128 (팀원1), 2.1.2+cu121 (팀원2) |
+| transformers (팀원1) | 5.9.0 |
+| sam3 repo commit | `31cb7e624e4fe95301b1be1d4e809111593d2e45` (Dockerfile 고정값. image 안에서 직접 확인하지 못함) |
+| diffusion backend 실제 사용 | daam |
+| diffusers / transformers (팀원2) | 0.21.2 / 4.30.2 |
+| C threshold (val에서 선택) | 0.35 |
 
 `_run.json`에 패키지 버전이 자동 기록되니 그 값을 옮겨 적으면 된다.
